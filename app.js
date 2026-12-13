@@ -43,7 +43,10 @@ async function load() {
     S.me = me[0] || null;
     if (!S.me) { show(`<p class="banner">Je profiel werd niet gevonden. Meld je af en probeer opnieuw.</p>`); chrome(); return; }
     await refresh();
-  } catch (e) { show(`<p class="banner">Er ging iets mis bij het laden. Controleer je internet en herlaad de pagina.</p>`); }
+  } catch (e) {
+    const why = String((e && (e.message || e.code)) || e || ""), noTable = /does not exist|relation|schema cache|PGRST20[05]|42P01/i.test(why);
+    show(`<p class="banner">${noTable ? "De database is nog niet ingericht. Voer schema.sql uit in Supabase (SQL Editor) en herlaad dan deze pagina." : "Er ging iets mis bij het laden. Controleer je internet en herlaad de pagina."}</p><p class="note">Technische melding: ${esc(why)}</p>`);
+  }
 }
 async function refresh() {
   const [ex, asg, logs] = await Promise.all([
