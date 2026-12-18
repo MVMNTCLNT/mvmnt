@@ -25,28 +25,28 @@ async function load() {
 }
 function render() {
   const app = $("#app");
-  if (!P) { app.innerHTML = '<div class="login glass"><img src="icon.svg" alt=""><h1>Link niet geldig</h1><p>Deze link werkt niet (meer). Vraag Thomas om een nieuwe.</p></div>'; return; }
-  const list = P.bookings.length ? P.bookings.map(b => `<div class="item"><span class="what"><b class="cap">${esc(fmt(b.starts_at, { weekday: "long", day: "numeric", month: "long" }))}</b><span>${hm(b.starts_at)} · ${LOC[P.location]}</span></span>
-      ${b.can_move ? `<button class="btn small" data-move="${b.id}">Verplaatsen</button>` : '<span class="tag">vast</span>'}</div>`).join("")
+  if (!P) { app.innerHTML = '<div class="head"><h1>Link niet geldig</h1></div><p class="note">Deze link werkt niet (meer). Vraag Thomas om een nieuwe.</p>'; return; }
+  const list = P.bookings.length ? P.bookings.map(b => `<div class="row"><div class="main"><span class="t cap">${esc(fmt(b.starts_at, { weekday: "long", day: "numeric", month: "long" }))}</span><span class="s">${hm(b.starts_at)} · ${LOC[P.location]}</span></div>
+      ${b.can_move ? `<button class="btn small primary" data-move="${b.id}">Verplaatsen</button>` : '<span class="badge">vast</span>'}</div>`).join("")
     : '<p class="empty">Je hebt momenteel geen geplande sessies.</p>';
-  const late = P.bookings.some(b => !b.can_move) ? `<p class="note" style="margin-top:10px">${esc(P.late_message)}</p>` : "";
+  const late = P.bookings.some(b => !b.can_move) ? `<p class="note">${esc(P.late_message)}</p>` : "";
   let picker = "";
   if (moving) {
     const by = {};
     for (const f of P.free) (by[fmt(f.starts_at, { weekday: "long", day: "numeric", month: "long" })] ||= []).push(f);
-    picker = `<section class="card glass" style="margin-top:14px"><h2>Kies een nieuw moment</h2>${Object.keys(by).length ? Object.entries(by).map(([d, fs]) => `<div class="day-h">${esc(d)}</div><div class="slots">${fs.map(f => `<button class="slot ${pick === f.starts_at ? "sel" : ""}" data-pick="${f.starts_at}">${hm(f.starts_at)}</button>`).join("")}</div>`).join("") : '<p class="empty">Er zijn op dit moment geen vrije momenten. Stuur Thomas een bericht.</p>'}
-      <div class="actions" style="margin-top:16px"><button class="btn primary" data-confirm ${pick ? "" : "disabled"}>Bevestigen</button><button class="btn" data-close>Annuleren</button></div></section>`;
+    picker = `<section id="pick"><div class="sec"><h2>Kies een nieuw moment</h2></div><div class="plan" style="padding:14px;gap:10px">${Object.keys(by).length ? Object.entries(by).map(([d, fs]) => `<small class="cap" style="color:var(--muted)">${esc(d)}</small><div class="slots-grid">${fs.map(f => `<button class="pick" data-pick="${f.starts_at}" aria-pressed="${pick === f.starts_at}">${hm(f.starts_at)}</button>`).join("")}</div>`).join("") : '<p class="note">Er zijn nu geen vrije momenten. Stuur Thomas een bericht.</p>'}
+      <div class="actions" style="margin-top:8px"><button class="btn primary" data-confirm ${pick ? "" : "disabled"}>Bevestigen</button><button class="btn" data-close>Annuleren</button></div></div></section>`;
   }
-  app.innerHTML = `<header class="top"><h1 style="display:flex;align-items:center;gap:12px"><img src="icon.svg" width="40" height="40" alt="" style="border-radius:12px">Hoi ${esc(P.name)}</h1></header>
-    ${PREVIEW ? '<div class="banner" style="margin-bottom:14px">Voorbeeld van wat een klant ziet.</div>' : ""}
-    <section class="card glass"><h2>Je sessies</h2><div class="list">${list}</div>${late}
-      <p class="note" style="margin-top:12px">Verplaatsen kan zelf tot ${P.min_notice_hours} uur op voorhand. Thomas krijgt automatisch een melding.</p></section>
-    ${P.credits_left != null ? `<section class="card glass" style="margin-top:14px"><h2>Je beurtenkaart</h2><div class="big">${P.credits_left}<small>beurten over</small></div></section>` : ""}
-    ${picker}<p class="note" style="margin-top:22px;text-align:center"><a href="privacy.html">Privacybeleid</a></p>`;
+  app.innerHTML = `<section class="hero" style="min-height:200px"><p>Je sessies met Thomas</p><h1>Hoi ${esc(P.name)}</h1></section>
+    ${PREVIEW ? '<p class="banner">Voorbeeld van wat een klant ziet.</p>' : ""}
+    <section><div class="sec"><h2>Je sessies</h2></div><div class="list">${list}</div>${late}
+      <p class="note">Verplaatsen kan zelf tot ${P.min_notice_hours} uur op voorhand. Thomas krijgt automatisch een melding.</p></section>
+    ${P.credits_left != null ? `<section><div class="sec"><h2>Je beurtenkaart</h2></div><div class="kpis"><div class="stat"><small>Beurten over</small><div class="v">${P.credits_left}</div><small>van je kaart</small></div></div></section>` : ""}
+    ${picker}<p class="note" style="text-align:center"><a href="privacy.html">Privacybeleid</a></p>`;
 }
 document.addEventListener("click", async e => {
   const t = e.target.closest("button"); if (!t) return;
-  if (t.dataset.move) { moving = t.dataset.move; pick = null; render(); scrollTo({ top: document.body.scrollHeight, behavior: "smooth" }); }
+  if (t.dataset.move) { moving = t.dataset.move; pick = null; render(); $("#pick")?.scrollIntoView({ behavior: "smooth" }); }
   else if (t.dataset.pick) { pick = t.dataset.pick; render(); }
   else if ("close" in t.dataset) { moving = pick = null; render(); }
   else if ("confirm" in t.dataset && pick) {

@@ -1,4 +1,4 @@
-/* Jarvis – startscherm, boekingen en klanten (fase 1) */
+/* Jarvis – kop en basis */
 const CFG = window.MVMNT_CONFIG;
 const sb = window.supabase.createClient(CFG.url, CFG.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
 const PREVIEW = new URLSearchParams(location.search).has("voorbeeld");
@@ -7,37 +7,32 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const LOC = { home: "Aan huis", zweetclub: "Zweetclub", venice: "Venice Beach" };
 const DAYS = ["", "maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"];
-
-/* Eigen iconen: dunne lijnen, ronde uiteinden */
+const ic = p => `<svg class="i" viewBox="0 0 24 24">${p}</svg>`;
 const I = {
-  heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/><path d="M5.5 12h3l1.5-2.5 2 5 1.5-2.5h5"/></svg>',
-  moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/><path d="M16 4.5v3M14.5 6h3"/></svg>',
-  cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="4" y="5.5" width="16" height="14" rx="4"/><path d="M8 3.5v4M16 3.5v4M4 10h16"/><circle cx="12" cy="14.5" r="1.3" fill="currentColor"/></svg>',
-  people: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.8-3.2 3-5 5.5-5s4.7 1.8 5.5 5"/><circle cx="16.5" cy="9.5" r="2.4"/><path d="M15.5 14.2c2.3.1 4 1.7 4.8 4.3"/></svg>',
-  run: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="14.5" cy="4.8" r="1.8"/><path d="M8 20l3-5 3 2 1-5.5M6.5 11l3.5-3 4 1 2 3 2.5 1"/></svg>',
-  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="5"/><path d="M8.5 12.2l2.4 2.3 4.6-5"/></svg>',
-  bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5h4"/></svg>',
-  link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
-  mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"/></svg>',
-  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-6.5 8 6.5"/><path d="M6.5 9.5V19h11V9.5"/><circle cx="12" cy="14" r="1.6"/></svg>',
-  orb: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="8"/><ellipse cx="12" cy="12" rx="8" ry="3.2" transform="rotate(-25 12 12)"/><circle cx="12" cy="4" r="1" fill="currentColor"/><circle cx="18" cy="16" r="1" fill="currentColor"/></svg>',
-  dots: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01" stroke-width="2.6"/></svg>',
-  slots: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="4" y="5" width="16" height="15" rx="4"/><path d="M8 10h3M13 10h3M8 14h3M13 14h3"/></svg>'
+  orb: ic('<circle cx="12" cy="12" r="8"/><ellipse cx="12" cy="12" rx="8" ry="3.2" transform="rotate(-25 12 12)"/><circle cx="12" cy="4" r=".6"/>'),
+  cal: ic('<rect x="4" y="5.5" width="16" height="14" rx="4"/><path d="M8 3.5v4M16 3.5v4M4 10h16"/>'),
+  people: ic('<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.8-3.2 3-5 5.5-5s4.7 1.8 5.5 5"/><circle cx="16.5" cy="9.5" r="2.4"/><path d="M15.5 14.2c2.3.1 4 1.7 4.8 4.3"/>'),
+  more: ic('<circle cx="12" cy="12" r="8"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/>'),
+  mic: ic('<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"/>'),
+  plus: ic('<path d="M12 5v14M5 12h14"/>'),
+  arrow: ic('<path d="M5 12h14M13 6l6 6-6 6"/>'),
+  link: ic('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),
+  heart: ic('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/><path d="M6 12h3l1.5-2.5 2 5 1.5-2.5h4"/>'),
+  run: ic('<circle cx="14.5" cy="4.8" r="1.8"/><path d="M8 20l3-5 3 2 1-5.5M6.5 11l3.5-3 4 1 2 3 2.5 1"/>'),
+  x: ic('<path d="M6 6l12 12M18 6L6 18"/>'),
+  check: ic('<path d="M5 12.5l4.5 4.5L19 7"/>')
 };
-
-const S = { view: (location.hash || "#vandaag").slice(1), me: null, data: null, login: { step: "mail", email: "" }, busy: false, chat: [] };
-
+const S = { view: (location.hash || "#vandaag").slice(1), me: null, data: null, login: { step: "mail", email: "" }, busy: false, chat: [], day: null };
 function toast(m) { const t = $("#toast"); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3200); }
 const fmt = (d, o) => new Intl.DateTimeFormat("nl-BE", Object.assign({ timeZone: TZ }, o)).format(new Date(d));
 const hm = d => fmt(d, { hour: "2-digit", minute: "2-digit" });
 const dayKey = d => fmt(d, { year: "numeric", month: "2-digit", day: "2-digit" });
 function greet() { const h = +fmt(new Date(), { hour: "numeric", hour12: false }); return h < 12 ? "Goedemorgen" : h < 18 ? "Goedemiddag" : "Goedenavond"; }
-function brusselsISO(date, time) { // datum + uur in Brussel -> ISO
+function brusselsISO(date, time) {
   const guess = new Date(`${date}T${time}:00Z`);
   const off = new Date(guess.toLocaleString("en-US", { timeZone: TZ })) - new Date(guess.toLocaleString("en-US", { timeZone: "UTC" }));
   return new Date(guess - off).toISOString();
 }
-
 /* ---------- gegevens ---------- */
 async function load() {
   if (PREVIEW) { S.data = sample(); return; }
@@ -82,128 +77,151 @@ function sample() {
     health: { recovery: 74, hrv: 68, rhr: 52, sleep: "7u 12m", strain: 11.4 } };
 }
 const clientOf = id => S.data.clients.find(c => c.id === id) || { name: "Onbekend" };
-
-/* ---------- schermen ---------- */
+/* ---------- schermen in MVMNT-stijl ---------- */
 function render() {
   const app = $("#app");
-  if (!PREVIEW && !S.me) { app.innerHTML = loginView(); return; }
-  if (!S.data) { app.innerHTML = '<div class="login glass"><img src="icon.svg" alt=""><h1>Jarvis</h1><p>Even laden…</p></div>'; return; }
+  if (!PREVIEW && !S.me) { app.innerHTML = loginView(); mountOrb(); return; }
+  if (!S.data) { app.innerHTML = `<main><p class="note">Even laden…</p></main>`; return; }
   const v = { vandaag: today, boekingen: bookingsView, klanten: clientsView, meer: moreView }[S.view] || today;
-  app.innerHTML = topBar() + `<div class="wrap">${PREVIEW ? '<div class="banner">Voorbeeldweergave met verzonnen gegevens. Log in voor je echte dag.</div>' : ""}${v()}</div>` + dock();
-  if (S.view === "vandaag") mountOrb();
+  app.innerHTML = header() + `<main>${PREVIEW ? '<p class="banner">Voorbeeld met verzonnen gegevens. Log in voor je echte dag.</p>' : ""}${v()}</main>${drawer()}`;
+  movePill(); mountOrb(); glow();
 }
-function topBar() {
-  const now = new Date();
-  const titles = { vandaag: `${greet()}, Thomas`, boekingen: "Boekingen", klanten: "Klanten", meer: "Instellingen" };
-  return `<header class="top"><div class="wrap"><div style="flex:1;min-width:0"><h1>${esc(titles[S.view] || titles.vandaag)}</h1>
-    <div class="sub">${esc(fmt(now, { weekday: "long", day: "numeric", month: "long" }))}</div></div>
-    <span class="pill"><b id="clock">${hm(now)}</b></span></div></header>`;
+function header() {
+  const t = (k, icon, l) => `<a href="#${k}" data-tab="${k}" ${S.view === k ? 'aria-current="page"' : ""}>${icon}<span>${l}</span></a>`;
+  return `<header class="top"><div class="top-in"><a class="brand" href="#vandaag"><img src="icon.svg" alt="">JARVIS</a>
+    <nav class="tabs" aria-label="Onderdelen"><span class="pill"></span>${t("vandaag", I.orb, "Vandaag")}${t("boekingen", I.cal, "Boekingen")}${t("klanten", I.people, "Klanten")}${t("meer", I.more, "Meer")}</nav>
+    <span class="clock" id="clock">${hm(new Date())}</span></div></header>`;
 }
-function dock() {
-  const t = (k, ic, l) => `<a href="#${k}" class="${S.view === k ? "on" : ""}">${I[ic]}<span>${l}</span></a>`;
-  return `<nav class="dock glass" aria-label="Navigatie">${t("vandaag", "orb", "Vandaag")}${t("boekingen", "cal", "Boekingen")}${t("klanten", "people", "Klanten")}${t("meer", "dots", "Meer")}</nav>`;
+function movePill() {
+  const nav = $(".tabs"), pill = nav?.querySelector(".pill"), on = nav?.querySelector('[aria-current="page"]');
+  if (!pill || !on) return;
+  pill.style.width = on.offsetWidth + "px"; pill.style.height = on.offsetHeight + "px";
+  pill.style.transform = `translate(${on.offsetLeft}px, ${on.offsetTop}px)`;
 }
-function card(ic, title, body, cls = "", more = "") {
-  return `<section class="card glass ${cls}"><h2><span class="ico">${I[ic]}</span>${esc(title)}${more ? `<span class="more">${more}</span>` : ""}</h2>${body}</section>`;
+function glow() {
+  document.querySelectorAll(".stat,.tool,.card,.tile,.feature").forEach(el => el.addEventListener("pointermove", e => {
+    const r = el.getBoundingClientRect(); el.style.setProperty("--mx", e.clientX - r.left + "px"); el.style.setProperty("--my", e.clientY - r.top + "px");
+  }));
 }
-function ring(p) {
-  const r = 38, c = 2 * Math.PI * r, col = p >= 67 ? "var(--ok)" : p >= 34 ? "var(--warn)" : "var(--bad)";
-  return `<svg class="ring" viewBox="0 0 92 92"><circle cx="46" cy="46" r="${r}" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="7"/>
-    <circle cx="46" cy="46" r="${r}" fill="none" stroke="${col}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${c * p / 100} ${c}" transform="rotate(-90 46 46)"/>
-    <text x="46" y="52" text-anchor="middle" fill="currentColor" font-size="20" font-weight="600">${p}%</text></svg>`;
-}
-function todayItems() {
-  const k = dayKey(new Date());
-  const b = S.data.bookings.filter(x => dayKey(x.starts_at) === k && x.status === "booked").map(x => ({ t: x.starts_at, e: x.ends_at, title: clientOf(x.client_id).name, loc: x.location }));
-  const y = S.data.busy.filter(x => dayKey(x.starts_at) === k).map(x => ({ t: x.starts_at, e: x.ends_at, title: x.title, loc: x.source === "clubplanner" ? "" : "", src: x.source }));
+function todayItems(k = dayKey(new Date())) {
+  const b = S.data.bookings.filter(x => dayKey(x.starts_at) === k && x.status === "booked").map(x => ({ id: x.id, t: x.starts_at, e: x.ends_at, title: clientOf(x.client_id).name, loc: x.location, client: clientOf(x.client_id) }));
+  const y = S.data.busy.filter(x => dayKey(x.starts_at) === k).map(x => ({ t: x.starts_at, e: x.ends_at, title: x.title, src: x.source }));
   return b.concat(y).sort((a, c) => new Date(a.t) - new Date(c.t));
 }
-function itemRow(x, next) {
-  return `<div class="item ${next ? "next" : ""}"><span class="time">${hm(x.t)}</span><span class="what"><b>${esc(x.title)}</b><span>${hm(x.t)}–${hm(x.e)}${x.src ? " · " + esc(x.src) : ""}</span></span>${x.loc ? `<span class="tag ${x.loc}">${LOC[x.loc]}</span>` : ""}</div>`;
+function week7() {
+  const out = [], sel = S.day || dayKey(new Date());
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(); d.setDate(d.getDate() + i); const k = dayKey(d), n = todayItems(k).length;
+    out.push(`<button data-a="day" data-v="${k}" class="${i === 0 ? "now" : ""}" aria-pressed="${k === sel}"><small>${esc(fmt(d, { weekday: "short" }).replace(".", ""))}</small><b>${fmt(d, { day: "numeric" })}</b><span class="n">${n ? n + "×" : ""}</span></button>`);
+  }
+  return `<div class="week7">${out.join("")}</div>`;
+}
+function slotRow(x, up) {
+  const where = x.loc ? `<span class="loc loc-${x.loc}">${LOC[x.loc]}</span>` : x.src ? `<span>${esc(x.src)}</span>` : "";
+  const map = x.loc === "home" && x.client?.address ? `<a class="btn small" href="https://maps.apple.com/?daddr=${encodeURIComponent(x.client.address)}" target="_blank" rel="noopener">Route</a>` : "";
+  return `<div class="slot ${up ? "up" : ""} ${new Date(x.e) < Date.now() ? "done" : ""}"><time>${hm(x.t)}</time><div class="main"><span class="t">${esc(x.title)}</span><span class="s">${hm(x.t)}–${hm(x.e)} · ${where}</span></div>${map}</div>`;
 }
 function today() {
-  const items = todayItems(), now = Date.now();
-  const nextIdx = items.findIndex(x => new Date(x.e) > now);
+  const k = S.day || dayKey(new Date()), items = todayItems(k), now = Date.now();
+  const todayList = todayItems();
+  const next = todayList.find(x => new Date(x.e) > now) || null;
+  const upIdx = k === dayKey(new Date()) ? items.findIndex(x => new Date(x.e) > now) : -1;
   const h = S.data.health;
-  const voice = `<section class="card glass voice span2 tall"><canvas id="orb" aria-label="Jarvis"></canvas>
-    <p class="say dim" id="say">Tik op de bol of de microfoon en vraag iets aan Jarvis.</p>
-    <form class="ask" id="ask"><input id="q" placeholder="Typ een vraag…" autocomplete="off" aria-label="Vraag aan Jarvis"><button type="button" class="mic" id="mic" aria-label="Praten">${I.mic}</button></form></section>`;
-  const herstel = h ? `<div class="row">${ring(h.recovery)}<div><div style="font-size:20px;font-weight:500">${h.recovery >= 67 ? "Goed hersteld" : h.recovery >= 34 ? "Matig hersteld" : "Laag herstel"}</div><div class="note">Slaap ${esc(h.sleep)} · bron: Whoop</div></div></div>
-      <div class="stats"><div class="stat"><span>HRV</span><b>${h.hrv} ms</b></div><div class="stat"><span>Rusthartslag</span><b>${h.rhr}</b></div><div class="stat"><span>Strain</span><b>${h.strain}</b></div></div>`
-    : `<p class="empty">Whoop wordt in de volgende stap gekoppeld. Dan zie je hier elke ochtend je herstel, HRV en rusthartslag.</p>`;
-  const slaap = h ? `<div class="big">${esc(h.sleep)}</div><div class="stats"><div class="stat"><span>Bedtijd vanavond</span><b>22:20</b></div><div class="stat"><span>Wekker</span><b>05:20</b></div></div>`
-    : `<p class="empty">Je slaap komt van Whoop. Jarvis rekent vanaf fase 2 ook je bedtijd uit op basis van je eerste afspraak.</p>`;
-  const dag = items.length ? `<div class="list">${items.map((x, i) => itemRow(x, i === nextIdx)).join("")}</div>` : `<p class="empty">Niets gepland vandaag. Afspraken uit Clubplanner en Google verschijnen hier zodra je agenda gekoppeld is.</p>`;
-  const notes = S.data.notes.length ? `<div class="list">${S.data.notes.map(n => `<div class="item wrap-txt"><span class="dot"></span><span class="what"><b>${esc(n.message)}</b><span>${esc(fmt(n.created_at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</span></span></div>`).join("")}</div>
-      ${PREVIEW ? "" : '<div class="actions"><button class="btn small" data-a="readall">Gelezen</button></div>'}` : `<p class="empty">Geen nieuwe meldingen. Verplaatst een klant een sessie, dan zie je het hier.</p>`;
-  const train = `<p class="empty">${new Date().getDay() === 1 ? "Maandag is je loopdag." : "Je trainingsschema en het loopschema voor de halve marathon komen in fase 2."}</p>`;
-  const links = `<div class="links"><a class="link" href="../">${I.link}<span>MVMNT-coach</span></a><a class="link" href="../">${I.people}<span>Klanten-app</span></a></div>`;
-  return `<div class="grid">${voice}${card("heart", "Herstel", herstel)}${card("moon", "Slaap", slaap)}
-    ${card("cal", "Vandaag", dag, "span2", items.length ? `${items.length} afspraken` : "")}${card("bell", "Meldingen", notes)}
-    ${card("run", "Training", train)}${card("link", "Snel naar", links)}</div>`;
+  const nextCard = next ? `<div class="next"><small>Volgende · ${hm(next.t)}</small><strong>${esc(next.title)}</strong><span class="note">${next.loc ? LOC[next.loc] : esc(next.src || "")}${next.client?.address ? " · " + esc(next.client.address) : ""}</span></div>`
+    : `<div class="next"><small>Vandaag</small><strong>Geen afspraken meer</strong><span class="note">Tijd voor je eigen training of rust.</span></div>`;
+  const hero = `<section class="cover home jarvis"><canvas id="orb" aria-label="Jarvis"></canvas>
+    <div class="hi"><small>${esc(fmt(new Date(), { weekday: "long", day: "numeric", month: "long" }))}</small><h1>${greet()}, Thomas</h1></div>
+    <div class="bottom">${nextCard}<p class="say dim" id="say">Tik op de bol en vraag iets aan Jarvis.</p>
+      <form class="ask" id="ask"><input type="text" id="q" placeholder="Typ een vraag…" autocomplete="off" aria-label="Vraag aan Jarvis"><button type="button" class="mic" id="mic" aria-label="Praten">${I.mic}</button></form></div></section>`;
+  const quick = `<div class="quick"><button data-a="talk"><span>${I.mic}</span>Praat</button><button data-a="go" data-v="boekingen"><span>${I.cal}</span>Afspraak</button><button data-a="go" data-v="klanten"><span>${I.people}</span>Klanten</button><button data-a="go" data-v="meer"><span>${I.more}</span>Meer</button></div>`;
+  const plan = `<section><div class="sec"><h2>Agenda</h2><small>${items.length ? items.length + " gepland" : ""}</small></div><div class="plan">${week7()}
+    ${items.length ? items.map((x, i) => slotRow(x, i === upIdx)).join("") : '<p class="note">Niets gepland op deze dag. Clubplanner en Google verschijnen hier zodra je agenda gekoppeld is.</p>'}</div></section>`;
+  const rec = h ? `<div class="stat"><small>Herstel · Whoop</small><div class="row2"><div class="ring" style="--p:${h.recovery}%"><b>${h.recovery}%</b></div><span class="note">${h.recovery >= 67 ? "Goed hersteld" : h.recovery >= 34 ? "Matig" : "Laag, rustig aan"}</span></div><small>HRV ${h.hrv} ms · rust ${h.rhr}</small></div>`
+    : `<div class="stat off"><small>Herstel</small><div class="v">Whoop koppelen we in de volgende stap</div></div>`;
+  const sleep = h ? `<div class="stat"><small>Slaap</small><div class="v">${esc(h.sleep)}</div><small>Vanavond naar bed om 22:20</small></div>`
+    : `<div class="stat off"><small>Slaap</small><div class="v">Via Whoop, met je bedtijd vanaf fase 2</div></div>`;
+  const low = S.data.clients.filter(c => c.billing === "card12" && (S.data.credits[c.id] ?? 0) <= 2);
+  const cred = `<button class="stat" data-a="go" data-v="klanten"><small>Beurtenkaarten</small><div class="v">${low.length}<span>bijna op</span></div><small>${low.length ? esc(low.map(c => c.name).join(", ")) : "Alles in orde"}</small></button>`;
+  const notes = S.data.notes.length ? `<div class="list">${S.data.notes.map(n => `<div class="row"><span class="dot"></span><div class="main"><span class="t">${esc(n.message)}</span><span class="s">${esc(fmt(n.created_at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</span></div></div>`).join("")}</div>${PREVIEW ? "" : '<div class="actions"><button class="btn small" data-a="readall">Alles gelezen</button></div>'}`
+    : '<p class="note">Geen nieuwe meldingen.</p>';
+  const tools = `<div class="tools"><a class="tool" href="../"><b>MVMNT</b><small>Je workouts, oefeningen en klanten</small><div class="foot"><span class="go">${I.arrow}</span>${I.run}</div></a>
+    <a class="tool" href="#klanten"><b>Klantlinks</b><small>Persoonlijke boekingspagina per klant</small><div class="foot"><span class="go">${I.arrow}</span>${I.link}</div></a></div>`;
+  return `${hero}${quick}<div class="cols"><div>${plan}<section><div class="sec"><h2>Meldingen</h2></div>${notes}</section></div>
+    <div><section><div class="sec"><h2>Je lichaam</h2></div><div class="kpis">${rec}${sleep}</div></section><section><div class="sec"><h2>Klanten</h2></div><div class="kpis">${cred}</div></section><section><div class="sec"><h2>Snel naar</h2></div>${tools}</section></div></div>`;
 }
 function bookingsView() {
   const by = {};
   for (const b of S.data.bookings.filter(b => b.status === "booked")) (by[dayKey(b.starts_at)] ||= []).push(b);
-  const days = Object.keys(by).sort((a, b) => a.split("/").reverse().join() < b.split("/").reverse().join() ? -1 : 1);
-  const list = days.length ? days.map(k => `<div class="day-h">${esc(fmt(by[k][0].starts_at, { weekday: "long", day: "numeric", month: "long" }))}</div><div class="list">${by[k].map(b => `<div class="item"><span class="time">${hm(b.starts_at)}</span><span class="what"><b>${esc(clientOf(b.client_id).name)}</b><span>${hm(b.starts_at)}–${hm(b.ends_at)}</span></span><span class="tag ${b.location}">${LOC[b.location]}</span>${PREVIEW ? "" : `<button class="btn small" data-a="cancel" data-v="${b.id}" aria-label="Annuleren">✕</button>`}</div>`).join("")}</div>`).join("")
-    : `<p class="empty">Nog geen boekingen in de komende drie weken.</p>`;
+  const keys = Object.keys(by).sort((a, b) => new Date(by[a][0].starts_at) - new Date(by[b][0].starts_at));
+  const days = keys.length ? keys.map(k => `<div class="day ${k === dayKey(new Date()) ? "today" : ""}"><div class="day-name cap">${esc(fmt(by[k][0].starts_at, { weekday: "long" }))}<br><b>${esc(fmt(by[k][0].starts_at, { day: "numeric", month: "short" }))}</b></div><div class="day-events">${by[k].map(b => `<div class="ev"><time>${hm(b.starts_at)}</time><div class="main"><strong>${esc(clientOf(b.client_id).name)}</strong><span class="s loc-${b.location}">${LOC[b.location]}</span></div>${PREVIEW ? "" : `<button class="btn small" data-a="cancel" data-v="${b.id}">Annuleer</button>`}</div>`).join("")}</div></div>`).join("")
+    : '<p class="note">Nog geen boekingen in de komende drie weken.</p>';
   const opts = S.data.clients.filter(c => c.active !== false).map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
-  const add = opts ? `<form class="form" data-form="booking"><label>Klant<select name="client">${opts}</select></label>
-      <div class="two"><label>Datum<input type="date" name="date" required></label><label>Uur<input type="time" name="time" step="900" required></label></div>
-      <label><span><input type="checkbox" name="weekly" style="width:auto"> Wekelijks herhalen (8 weken)</span></label>
-      <div class="actions"><button class="btn primary" ${PREVIEW ? "disabled" : ""}>Inplannen</button></div></form>` : `<p class="empty">Voeg eerst een klant toe bij Klanten.</p>`;
-  const av = S.data.avail.map(a => `<div class="item"><span class="what"><b>${esc(DAYS[a.weekday])} ${esc(String(a.start_time).slice(0, 5))}–${esc(String(a.end_time).slice(0, 5))}</b><span>${LOC[a.location]}</span></span>${PREVIEW ? "" : `<button class="btn small" data-a="delavail" data-v="${a.id}" aria-label="Verwijderen">✕</button>`}</div>`).join("");
-  const avForm = `<form class="form" data-form="avail" style="margin-top:12px"><div class="two"><label>Locatie<select name="location"><option value="home">Aan huis</option><option value="zweetclub">Zweetclub</option><option value="venice">Venice Beach</option></select></label>
-      <label>Dag<select name="weekday">${DAYS.slice(1).map((d, i) => `<option value="${i + 1}">${d}</option>`).join("")}</select></label></div>
-      <div class="two"><label>Van<input type="time" name="start" value="09:00" step="900"></label><label>Tot<input type="time" name="end" value="12:00" step="900"></label></div>
-      <div class="actions"><button class="btn" ${PREVIEW ? "disabled" : ""}>Blok toevoegen</button></div></form>`;
-  return `<div class="grid">${card("cal", "Komende drie weken", list, "span2 tall")}${card("slots", "Nieuwe afspraak", add)}${card("slots", "Open slots per week", `<div class="list">${av || '<p class="empty">Nog geen open blokken.</p>'}</div>${avForm}<p class="note">Klanten kunnen alleen naar deze blokken verplaatsen, tot ${S.data.settings.min_notice_hours || 24} uur op voorhand. Rond huisbezoeken houdt Jarvis 30 minuten reistijd vrij.</p>`)}</div>`;
+  const add = opts ? `<form class="form" data-form="booking"><label class="field">Klant<select name="client">${opts}</select></label>
+    <div class="two"><label class="field">Datum<input type="date" name="date" required></label><label class="field">Uur<input type="time" name="time" step="900" required></label></div>
+    <label class="field" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="weekly"> Wekelijks, 8 weken</label>
+    <div class="actions"><button class="btn primary" ${PREVIEW ? "disabled" : ""}>Inplannen</button></div></form>` : '<p class="note">Voeg eerst een klant toe.</p>';
+  const av = S.data.avail.map(a => `<div class="row"><div class="main"><span class="t cap">${esc(DAYS[a.weekday])} ${esc(String(a.start_time).slice(0, 5))}–${esc(String(a.end_time).slice(0, 5))}</span><span class="s loc-${a.location}">${LOC[a.location]}</span></div>${PREVIEW ? "" : `<button class="btn small danger" data-a="delavail" data-v="${a.id}">Wis</button>`}</div>`).join("");
+  const avForm = `<form class="form" data-form="avail"><div class="two"><label class="field">Locatie<select name="location"><option value="home">Aan huis</option><option value="zweetclub">Zweetclub</option><option value="venice">Venice Beach</option></select></label>
+    <label class="field">Dag<select name="weekday">${DAYS.slice(1).map((d, i) => `<option value="${i + 1}">${d}</option>`).join("")}</select></label></div>
+    <div class="two"><label class="field">Van<input type="time" name="start" value="09:00" step="900"></label><label class="field">Tot<input type="time" name="end" value="12:00" step="900"></label></div>
+    <div class="actions"><button class="btn" ${PREVIEW ? "disabled" : ""}>Blok toevoegen</button></div></form>`;
+  return `<div class="head"><h1>Boekingen</h1></div><div class="cols"><div><section><div class="sec"><h2>Komende drie weken</h2></div>${days}</section></div>
+    <div><section><div class="sec"><h2>Nieuwe afspraak</h2></div><div class="plan" style="padding:16px">${add}</div></section>
+    <section><div class="sec"><h2>Open blokken</h2><small>waar klanten naar kunnen verplaatsen</small></div><div class="list">${av || '<p class="empty">Nog geen blokken.</p>'}</div><div class="plan" style="padding:16px">${avForm}</div>
+    <p class="note">Verplaatsen kan tot ${S.data.settings.min_notice_hours || 24} uur op voorhand. Rond huisbezoeken houdt Jarvis 30 minuten reistijd vrij.</p></section></div></div>`;
 }
 function portalUrl(c) { return new URL(`boek.html?t=${c.link_token}`, location.href).href; }
 function clientsView() {
-  const rows = S.data.clients.map(c => {
-    const cr = c.billing === "card12" ? `<span class="tag">${S.data.credits[c.id] ?? 0} beurten</span>` : c.billing === "monthly" ? '<span class="tag">per maand</span>' : "";
-    return `<div class="item"><span class="what"><b>${esc(c.name)}</b><span>${LOC[c.location]}${c.address ? " · " + esc(c.address) : ""}</span></span>${cr}
-      ${PREVIEW ? "" : `<button class="btn small" data-a="copylink" data-v="${c.id}">Link</button>${c.billing === "card12" ? `<button class="btn small" data-a="pack" data-v="${c.id}">+12</button>` : ""}`}</div>`;
-  }).join("");
-  const form = `<form class="form" data-form="client"><label>Naam<input name="name" required></label>
-    <div class="two"><label>Locatie<select name="location"><option value="home">Aan huis</option><option value="zweetclub">Zweetclub</option><option value="venice">Venice Beach</option></select></label>
-    <label>Betaling<select name="billing"><option value="card12">Kaart van 12</option><option value="monthly">Per maand</option><option value="none">Via de gym</option></select></label></div>
-    <label>Adres (voor huisbezoeken)<input name="address"></label><label>E-mail<input type="email" name="email"></label>
+  const cards = S.data.clients.map(c => `<button class="card client" data-a="open" data-v="${c.id}"><span class="mono">${esc((c.name || "?").trim().charAt(0).toUpperCase())}</span><span class="label"><b>${esc(c.name)}</b><small>${LOC[c.location]}${c.billing === "card12" ? " · " + (S.data.credits[c.id] ?? 0) + " beurten" : c.billing === "monthly" ? " · per maand" : ""}</small></span></button>`).join("");
+  const form = `<form class="form" data-form="client"><label class="field">Naam<input type="text" name="name" required></label>
+    <div class="two"><label class="field">Locatie<select name="location"><option value="home">Aan huis</option><option value="zweetclub">Zweetclub</option><option value="venice">Venice Beach</option></select></label>
+    <label class="field">Betaling<select name="billing"><option value="card12">Kaart van 12</option><option value="monthly">Per maand</option><option value="none">Via de gym</option></select></label></div>
+    <label class="field">Adres voor huisbezoeken<input type="text" name="address"></label><label class="field">E-mail<input type="email" name="email"></label>
     <div class="actions"><button class="btn primary" ${PREVIEW ? "disabled" : ""}>Klant toevoegen</button></div></form>`;
-  return `<div class="grid">${card("people", "Je klanten", `<div class="list">${rows || '<p class="empty">Nog geen klanten.</p>'}</div><p class="note">Met “Link” kopieer je de persoonlijke boekingspagina van een klant. Die toont alleen zijn eigen afspraken, beurten en vrije slots.</p>`, "span2")}${card("people", "Nieuwe klant", form)}</div>`;
+  return `<div class="head"><h1>Klanten</h1></div><section><div class="sec"><h2>Je klanten</h2><small>${S.data.clients.length}</small></div>
+    <div class="strip">${cards}<button class="card client add" data-a="newclient">${I.plus}</button></div></section>
+    <section id="newclient"><div class="sec"><h2>Nieuwe klant</h2></div><div class="plan" style="padding:16px">${form}</div></section>`;
+}
+function drawer() {
+  if (!S.open) return "";
+  const c = clientOf(S.open);
+  const up = S.data.bookings.filter(b => b.client_id === c.id && b.status === "booked" && new Date(b.starts_at) > Date.now());
+  return `<div class="scrim" data-a="close"></div><aside class="drawer" aria-label="${esc(c.name)}"><div class="drawer-top"><span></span><button class="round" data-a="close" aria-label="Sluiten">${I.x}</button></div>
+    <div class="drawer-body"><section class="hero"><h1>${esc(c.name)}</h1><p>${LOC[c.location]}${c.address ? " · " + esc(c.address) : ""}</p></section>
+    ${c.billing === "card12" ? `<dl><div><dt>Beurten over</dt><dd style="font-size:28px">${S.data.credits[c.id] ?? 0}</dd></div></dl>` : ""}
+    <section><div class="sec"><h2>Komende sessies</h2></div><div class="list">${up.length ? up.map(b => `<div class="row"><div class="main"><span class="t cap">${esc(fmt(b.starts_at, { weekday: "long", day: "numeric", month: "long" }))}</span><span class="s">${hm(b.starts_at)}</span></div></div>`).join("") : '<p class="empty">Geen geplande sessies.</p>'}</div></section>
+    ${PREVIEW ? "" : `<section><div class="sec"><h2>Persoonlijke link</h2></div><p class="copy">${esc(portalUrl(c))}</p><div class="actions"><button class="btn primary" data-a="copylink" data-v="${c.id}">Kopieer link</button>${c.billing === "card12" ? `<button class="btn" data-a="pack" data-v="${c.id}">Nieuwe kaart van 12</button>` : ""}</div></section>`}</div></aside>`;
 }
 function moreView() {
-  return `<div class="grid">${card("dots", "Koppelingen", `<div class="list">
-    <div class="item wrap-txt"><span class="what"><b>Stem en brein</b><span>Claude en ElevenLabs via Supabase</span></span><span class="tag">${S.voiceOk === true ? "actief" : "sleutels nodig"}</span></div>
-    <div class="item wrap-txt"><span class="what"><b>Google Agenda en Clubplanner</b><span>Volgende stap</span></span><span class="tag">gepland</span></div>
-    <div class="item wrap-txt"><span class="what"><b>Whoop en Garmin</b><span>Volgende stap</span></span><span class="tag">gepland</span></div></div>`, "span2")}
-    ${card("link", "Info", `<p class="note"><a href="privacy.html">Privacybeleid</a></p>${PREVIEW ? "" : '<div class="actions"><button class="btn" data-a="logout">Afmelden</button></div>'}`)}
-    ${PREVIEW ? "" : card("dots", "Wachtwoord", `<form class="form" data-form="setpw"><input type="text" autocomplete="username" value="${esc(S.me?.email || "")}" hidden><label>Nieuw wachtwoord<input type="password" name="pw" autocomplete="new-password" minlength="10" required></label><div class="actions"><button class="btn">Instellen</button></div></form><p class="note">Handig voor de Jarvis-app op je beginscherm: daar log je zo zonder mail in.</p>`)}</div>`;
+  const st = (t, s, b) => `<div class="row"><div class="main"><span class="t">${t}</span><span class="s">${s}</span></div><span class="badge">${b}</span></div>`;
+  return `<div class="head"><h1>Meer</h1></div><div class="cols"><div><section><div class="sec"><h2>Koppelingen</h2></div><div class="list">
+    ${st("Stem en brein", "Claude en ElevenLabs via Supabase", S.voiceOk === true ? "actief" : "sleutels nodig")}${st("Google Agenda en Clubplanner", "Volgende stap", "gepland")}${st("Whoop en Garmin", "Volgende stap", "gepland")}</div></section></div>
+    <div>${PREVIEW ? "" : `<section><div class="sec"><h2>Wachtwoord</h2></div><div class="plan" style="padding:16px"><form class="form" data-form="setpw"><input type="text" autocomplete="username" value="${esc(S.me?.email || "")}" hidden><label class="field">Nieuw wachtwoord<input type="password" name="pw" autocomplete="new-password" minlength="10" required></label><div class="actions"><button class="btn primary">Instellen</button></div></form><p class="note" style="padding:8px 0 0">Daarmee log je in de app op je beginscherm in zonder mail.</p></div></section>`}
+    <section><div class="actions"><a class="btn" href="privacy.html">Privacybeleid</a>${PREVIEW ? "" : '<button class="btn danger" data-a="logout">Afmelden</button>'}</div></section></div></div>`;
 }
 function loginView() {
-  const mail = `<form class="form" data-form="mail"><input type="email" id="l-mail" placeholder="Je e-mailadres" required autocomplete="email"><button class="btn primary" ${S.busy ? "disabled" : ""}>Stuur me een code</button></form>`;
-  const code = `<p style="margin:0 0 14px">Open de nieuwste link uit je mail <b>op dit toestel, in Safari</b>, dan ben je meteen ingelogd. Kreeg je een code, vul die hieronder in.</p><form class="form" data-form="code"><input id="l-code" inputmode="numeric" placeholder="Code uit je mail" required autocomplete="one-time-code"><button class="btn primary" ${S.busy ? "disabled" : ""}>Inloggen</button></form>`;
-  const pw = `<form class="form" data-form="pw"><input type="email" id="p-mail" placeholder="Je e-mailadres" required autocomplete="username"><input type="password" id="p-pw" placeholder="Wachtwoord" required autocomplete="current-password"><button class="btn primary" ${S.busy ? "disabled" : ""}>Inloggen</button></form>`;
+  const mail = `<form class="form" data-form="mail"><input type="email" id="l-mail" placeholder="thomas@zweet.club" required autocomplete="email"><button class="btn primary" ${S.busy ? "disabled" : ""}>Stuur me een link</button></form>`;
+  const code = `<p class="note">Open de nieuwste link uit je mail <b>op dit toestel, in Safari</b>. Kreeg je een code, vul die hier in.</p><form class="form" data-form="code"><input type="text" id="l-code" inputmode="numeric" placeholder="Code" autocomplete="one-time-code"><button class="btn primary" ${S.busy ? "disabled" : ""}>Inloggen</button></form>`;
+  const pw = `<form class="form" data-form="pw"><input type="email" id="p-mail" placeholder="thomas@zweet.club" required autocomplete="username"><input type="password" id="p-pw" placeholder="Wachtwoord" required autocomplete="current-password"><button class="btn primary" ${S.busy ? "disabled" : ""}>Inloggen</button></form>`;
   const body = S.login.step === "pw" ? pw : S.login.step === "mail" ? mail : code;
   const sw = S.login.step === "pw" ? '<a href="#" data-a="lmail">Inloggen met een link per mail</a>' : '<a href="#" data-a="lpw">Inloggen met wachtwoord</a>';
-  return `<div class="login glass"><img src="icon.svg" alt=""><h1>Jarvis</h1><p>Je persoonlijke assistent: herstel, agenda, klanten en boekingen op één plek.</p>
-    ${body}<p class="note" style="margin-top:14px">${sw}</p><p class="note" style="margin-top:18px"><a href="?voorbeeld">Bekijk een voorbeeld</a> · <a href="privacy.html">Privacybeleid</a></p></div>`;
+  return `<main class="login"><section class="cover home jarvis" style="min-height:360px"><canvas id="orb" aria-label="Jarvis"></canvas><div class="hi"><small>Je persoonlijke assistent</small><h1>Jarvis</h1></div><span></span></section>
+    <div class="lform">${body}<p class="note">${sw} · <a href="?voorbeeld">Voorbeeld</a> · <a href="privacy.html">Privacy</a></p></div></main>`;
 }
-
 /* ---------- de stem ---------- */
 let orb, audioCtx, rec;
 function mountOrb() {
   const c = $("#orb"); if (!c) return;
+  const wide = innerWidth > 900;
+  c.dataset.x = wide ? 0.72 : 0.5; c.dataset.y = wide ? 0.42 : (c.closest(".login") ? 0.6 : 0.36); c.dataset.r = wide ? 0.34 : (c.closest(".login") ? 0.26 : 0.21);
   orb = new JarvisOrb(c);
-  c.addEventListener("click", listen); $("#mic").addEventListener("click", listen);
-  $("#ask").addEventListener("submit", e => { e.preventDefault(); const q = $("#q").value.trim(); if (q) { $("#q").value = ""; ask(q); } });
+  c.addEventListener("click", listen); $("#mic")?.addEventListener("click", listen);
+  $("#ask")?.addEventListener("submit", e => { e.preventDefault(); const q = $("#q").value.trim(); if (q) { $("#q").value = ""; ask(q); } });
 }
 function say(t, dim) { const el = $("#say"); if (el) { el.textContent = t; el.classList.toggle("dim", !!dim); } }
 function listen() {
   const R = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!R) { say("Spraak wordt in deze browser niet ondersteund. Typ je vraag hieronder.", true); $("#q").focus(); return; }
+  if (!R) { say("Spraak wordt in deze browser niet ondersteund. Typ je vraag hieronder.", true); $("#q")?.focus(); return; }
   if (rec) { rec.stop(); return; }
   rec = new R(); rec.lang = "nl-BE"; rec.interimResults = true;
   orb.set("listening"); $("#mic").classList.add("on"); say("Ik luister…", true);
@@ -246,6 +264,12 @@ async function speak(text) {
 
 /* ---------- acties ---------- */
 const A = {
+  day(k) { S.day = k; render(); },
+  go(v) { location.hash = v; },
+  talk() { if (S.view !== "vandaag") location.hash = "vandaag"; setTimeout(listen, 50); },
+  open(id) { S.open = id; render(); },
+  close() { S.open = null; render(); },
+  newclient() { $("#newclient")?.scrollIntoView({ behavior: "smooth" }); $("#newclient input")?.focus(); },
   lpw() { S.login.step = "pw"; render(); },
   lmail() { S.login.step = "mail"; render(); },
   async logout() { await sb.auth.signOut(); location.hash = ""; location.reload(); },
@@ -295,7 +319,8 @@ document.addEventListener("submit", async e => {
     if (error) return toast("Inplannen lukte niet."); await load(); render(); toast(n > 1 ? "8 afspraken ingepland" : "Afspraak ingepland");
   }
 });
-window.addEventListener("hashchange", () => { S.view = location.hash.slice(1) || "vandaag"; render(); scrollTo(0, 0); });
+window.addEventListener("hashchange", () => { S.view = location.hash.slice(1) || "vandaag"; S.open = null; render(); scrollTo(0, 0); });
+window.addEventListener("resize", () => movePill());
 setInterval(() => { const c = $("#clock"); if (c) c.textContent = hm(new Date()); }, 20000);
 
 /* ---------- start ---------- */
@@ -308,7 +333,7 @@ async function boot() {
 async function setUser(session) {
   if (!session) { S.me = null; S.data = null; return render(); }
   const { data: p } = await sb.from("profiles").select("*").eq("id", session.user.id).maybeSingle();
-  if (!p || p.role !== "coach") { $("#app").innerHTML = '<div class="login glass"><img src="icon.svg" alt=""><h1>Geen toegang</h1><p>Jarvis is enkel voor Thomas. Klanten gebruiken hun persoonlijke link.</p><button class="btn" data-a="logout">Afmelden</button></div>'; return; }
+  if (!p || p.role !== "coach") { $("#app").innerHTML = '<main class="login"><h1>Geen toegang</h1><p class="note">Jarvis is enkel voor Thomas. Klanten gebruiken hun persoonlijke link.</p><div class="actions"><button class="btn" data-a="logout">Afmelden</button></div></main>'; return; }
   S.me = p; render(); await load(); render();
 }
 boot();

@@ -31,6 +31,7 @@
   Orb.prototype.set = function (s) { this.state = s; };
   Orb.prototype.listenTo = function (analyser) { this.analyser = analyser; this.buf = analyser ? new Uint8Array(analyser.fftSize) : null; };
   Orb.prototype.frame = function (now) {
+    if (!this.c.isConnected) { window.removeEventListener("resize", this.resize); return; }
     requestAnimationFrame(this.frame);
     const dt = Math.min(0.05, (now - (this.last || now)) / 1000); this.last = now; this.t += this.reduced ? dt * 0.25 : dt;
     let lvl = 0;
@@ -40,12 +41,13 @@
     } else if (this.state === "thinking") lvl = 0.18 + 0.12 * Math.sin(this.t * 3);
     else if (this.state === "listening") lvl = 0.08;
     this.level += (lvl - this.level) * 0.18;
-    const { x: g, c } = this, W = c.width, H = c.height, cx = W / 2, cy = H / 2;
-    const base = Math.min(W, H) * 0.3;
+    const { x: g, c } = this, W = c.width, H = c.height;
+    const fx = +(c.dataset.x || 0.5), fy = +(c.dataset.y || 0.5), cx = W * fx, cy = H * fy;
+    const base = Math.min(W, H) * +(c.dataset.r || 0.3);
     const R = base * (this.state === "listening" ? 0.82 : 1) * (1 + this.level * 0.28);
     g.clearRect(0, 0, W, H);
     const glow = g.createRadialGradient(cx, cy, 0, cx, cy, R * 1.6);
-    glow.addColorStop(0, `rgba(160,220,255,${0.16 + this.level * 0.25})`); glow.addColorStop(1, "rgba(160,220,255,0)");
+    glow.addColorStop(0, `rgba(236,205,158,${0.14 + this.level * 0.22})`); glow.addColorStop(1, "rgba(236,205,158,0)");
     g.fillStyle = glow; g.fillRect(0, 0, W, H);
     const ry = this.t * (this.state === "thinking" ? 0.9 : 0.25), rx = 0.35 + Math.sin(this.t * 0.2) * 0.15;
     const cyR = Math.cos(ry), syR = Math.sin(ry), cxR = Math.cos(rx), sxR = Math.sin(rx);
@@ -60,19 +62,19 @@
     g.lineWidth = 0.8 * this.d;
     for (const [i, k] of this.pairs) {
       const a = P[i], b = P[k], depth = (2 - (a.z + b.z) / 2) / 3;
-      g.strokeStyle = `rgba(150,215,255,${(0.08 + depth * 0.32) * (0.75 + this.level)})`;
+      g.strokeStyle = `rgba(226,200,160,${(0.08 + depth * 0.32) * (0.75 + this.level)})`;
       g.beginPath(); g.moveTo(a.X, a.Y); g.lineTo(b.X, b.Y); g.stroke();
     }
     for (const p of P) {
       const depth = (1 - p.z) / 2;
-      g.fillStyle = `rgba(225,245,255,${0.25 + depth * 0.75})`;
+      g.fillStyle = `rgba(250,238,218,${0.25 + depth * 0.75})`;
       g.beginPath(); g.arc(p.X, p.Y, (0.8 + depth * 1.6) * this.d, 0, TAU); g.fill();
     }
     for (const q of this.dust) {
       q.a += dt * 0.15 * q.s; q.b += dt * 0.11 * q.s;
       const rr = R * (q.r + this.level * 0.6);
       const X = cx + Math.cos(q.a) * Math.cos(q.b) * rr, Y = cy + Math.sin(q.b) * rr * 0.9;
-      g.fillStyle = `rgba(200,235,255,${0.12 + this.level * 0.4})`;
+      g.fillStyle = `rgba(236,214,180,${0.12 + this.level * 0.4})`;
       g.beginPath(); g.arc(X, Y, 1.1 * this.d, 0, TAU); g.fill();
     }
   };
