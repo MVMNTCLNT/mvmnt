@@ -106,18 +106,18 @@ let ringN = 0;
 function ring(p, low) {
   const gid = "rg" + (++ringN), r = 52, len = 2 * Math.PI * r; let t = "";
   for (let n = 0; n < 60; n++) { const a = n / 60 * 2 * Math.PI - Math.PI / 2, big = n % 5 === 0; t += `<line x1="${66 + 60 * Math.cos(a)}" y1="${66 + 60 * Math.sin(a)}" x2="${66 + (big ? 64 : 62.5) * Math.cos(a)}" y2="${66 + (big ? 64 : 62.5) * Math.sin(a)}" stroke="rgba(18,41,58,${big ? .35 : .15})" stroke-width="1"/>`; }
-  return `<svg viewBox="0 0 132 132" aria-hidden="true"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3fbfc4"/><stop offset="1" stop-color="#7067cf"/></linearGradient></defs>${t}
+  return `<svg viewBox="0 0 132 132" aria-hidden="true"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3e9e9a"/><stop offset="1" stop-color="#ee7a2e"/></linearGradient></defs>${t}
     <circle cx="66" cy="66" r="${r}" fill="none" stroke="rgba(18,41,58,.07)" stroke-width="7"/>
     <circle cx="66" cy="66" r="${r}" fill="none" stroke="${low ? "var(--red)" : `url(#${gid})`}" stroke-width="7" stroke-linecap="round" transform="rotate(-90 66 66)" stroke-dasharray="${len * p / 100} ${len}"/>
-    <circle cx="66" cy="66" r="42" fill="none" stroke="rgba(10,116,130,.18)" stroke-width="1" stroke-dasharray="2 4"/></svg>`;
+    <circle cx="66" cy="66" r="42" fill="none" stroke="rgba(201,72,26,.18)" stroke-width="1" stroke-dasharray="2 4"/></svg>`;
 }
 function rings() {
   let t = "";
-  for (let n = 0; n < 120; n++) { const a = n / 120 * 2 * Math.PI, big = n % 10 === 0; t += `<line x1="${50 + 47 * Math.cos(a)}" y1="${50 + 47 * Math.sin(a)}" x2="${50 + (big ? 50 : 48.6) * Math.cos(a)}" y2="${50 + (big ? 50 : 48.6) * Math.sin(a)}" stroke="rgba(10,116,130,${big ? .7 : .3})" stroke-width="${big ? .5 : .3}"/>`; }
+  for (let n = 0; n < 120; n++) { const a = n / 120 * 2 * Math.PI, big = n % 10 === 0; t += `<line x1="${50 + 47 * Math.cos(a)}" y1="${50 + 47 * Math.sin(a)}" x2="${50 + (big ? 50 : 48.6) * Math.cos(a)}" y2="${50 + (big ? 50 : 48.6) * Math.sin(a)}" stroke="rgba(201,72,26,${big ? .7 : .3})" stroke-width="${big ? .5 : .3}"/>`; }
   return `<svg class="rings" viewBox="0 0 100 100" aria-hidden="true"><g class="spin">${t}</g>
-    <circle cx="50" cy="50" r="44" fill="none" stroke="rgba(10,116,130,.35)" stroke-width=".35"/>
-    <g class="spin2"><circle cx="50" cy="50" r="40.5" fill="none" stroke="rgba(63,191,196,.55)" stroke-width=".8" stroke-dasharray="14 6 3 6"/></g>
-    <circle cx="50" cy="50" r="36" fill="none" stroke="rgba(10,116,130,.15)" stroke-width=".3"/>
+    <circle cx="50" cy="50" r="44" fill="none" stroke="rgba(201,72,26,.35)" stroke-width=".35"/>
+    <g class="spin2"><circle cx="50" cy="50" r="40.5" fill="none" stroke="rgba(62,158,154,.55)" stroke-width=".8" stroke-dasharray="14 6 3 6"/></g>
+    <circle cx="50" cy="50" r="36" fill="none" stroke="rgba(201,72,26,.15)" stroke-width=".3"/>
     <path d="M50 3.5v3M50 93.5v3M3.5 50h3M93.5 50h3" stroke="var(--blue)" stroke-width=".7"/></svg>`;
 }
 function todayItems(k = dayKey(new Date())) {
@@ -143,8 +143,8 @@ function weekChart() {
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Sessies per dag, komende zeven dagen">
     ${[0, 1, 2].map(g => `<line x1="0" x2="${W}" y1="${18 + g * (H - 36) / 2}" y2="${18 + g * (H - 36) / 2}" stroke="rgba(18,41,58,.07)"/>`).join("")}
     ${cols.map(([l, n], i) => `<rect x="${i * (bw + gap)}" y="${H - 18 - (n / max) * (H - 36)}" width="${bw}" height="${(n / max) * (H - 36)}" rx="3" fill="url(#bar)"/><text x="${i * (bw + gap) + bw / 2}" y="${H - 4}" text-anchor="middle">${l}</text>${n ? `<text x="${i * (bw + gap) + bw / 2}" y="${H - 22 - (n / max) * (H - 36)}" text-anchor="middle" style="fill:var(--ink)">${n}</text>` : ""}`).join("")}
-    <polyline points="${pts.map(p => p.join(",")).join(" ")}" fill="none" stroke="#e0424b" stroke-width="1.4" stroke-linejoin="round" opacity=".7"/>
-    <defs><linearGradient id="bar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3fbfc4"/><stop offset="1" stop-color="rgba(10,116,130,.25)"/></linearGradient></defs></svg>`;
+    <polyline points="${pts.map(p => p.join(",")).join(" ")}" fill="none" stroke="#b3261e" stroke-width="1.4" stroke-linejoin="round" opacity=".7"/>
+    <defs><linearGradient id="bar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3e9e9a"/><stop offset="1" stop-color="rgba(201,72,26,.25)"/></linearGradient></defs></svg>`;
 }
 const WX = { 0: ["Helder", "sun"], 1: ["Vooral helder", "sun"], 2: ["Half bewolkt", "cloudsun"], 3: ["Bewolkt", "cloud"], 45: ["Mist", "cloud"], 48: ["Mist", "cloud"], 51: ["Motregen", "rain"], 53: ["Motregen", "rain"], 55: ["Motregen", "rain"], 61: ["Lichte regen", "rain"], 63: ["Regen", "rain"], 65: ["Zware regen", "rain"], 71: ["Sneeuw", "snow"], 73: ["Sneeuw", "snow"], 75: ["Sneeuw", "snow"], 80: ["Buien", "rain"], 81: ["Buien", "rain"], 82: ["Zware buien", "rain"], 95: ["Onweer", "rain"] };
 const WXI = { sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>', cloud: '<path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 18z"/>', cloudsun: '<path d="M8 18h9a3.5 3.5 0 0 0 0-7 5 5 0 0 0-9.6 1.2A2.9 2.9 0 0 0 8 18z"/><path d="M8.5 4.5v1.5M4 9h1.5M5.3 5.8l1 1"/>', rain: '<path d="M7 15h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 15z"/><path d="M8 18l-1 2.5M12 18l-1 2.5M16 18l-1 2.5"/>', snow: '<path d="M7 15h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 15z"/><path d="M8 19h.01M12 20h.01M16 19h.01"/>' };
@@ -218,7 +218,7 @@ function miniDial(left, size = 12) {
   let t = ""; for (let n = 0; n < 12; n++) { const a = n / 12 * 2 * Math.PI - Math.PI / 2; t += `<line x1="${50 + 47 * Math.cos(a)}" y1="${50 + 47 * Math.sin(a)}" x2="${50 + 50 * Math.cos(a)}" y2="${50 + 50 * Math.sin(a)}" stroke="rgba(18,41,58,.25)" stroke-width=".8"/>`; }
   return `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="${r}" fill="none" stroke="rgba(18,41,58,.08)" stroke-width="2"/><circle cx="50" cy="50" r="${r}" fill="none" stroke="${low ? "var(--signal)" : "url(#bz)"}" stroke-width="2.4" stroke-linecap="round" transform="rotate(-90 50 50)" stroke-dasharray="${len * f} ${len}"/>${t}</svg>`;
 }
-const GOLD_DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="bz" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3fbfc4"/><stop offset="1" stop-color="#7067cf"/></linearGradient></defs></svg>`;
+const GOLD_DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="bz" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3e9e9a"/><stop offset="1" stop-color="#ee7a2e"/></linearGradient></defs></svg>`;
 function bookingsView() {
   const by = {};
   for (const b of S.data.bookings.filter(b => b.status === "booked")) (by[dayKey(b.starts_at)] ||= []).push(b);
