@@ -179,13 +179,17 @@ function moreView() {
     <div class="item wrap-txt"><span class="what"><b>Stem en brein</b><span>Claude en ElevenLabs via Supabase</span></span><span class="tag">${S.voiceOk === true ? "actief" : "sleutels nodig"}</span></div>
     <div class="item wrap-txt"><span class="what"><b>Google Agenda en Clubplanner</b><span>Volgende stap</span></span><span class="tag">gepland</span></div>
     <div class="item wrap-txt"><span class="what"><b>Whoop en Garmin</b><span>Volgende stap</span></span><span class="tag">gepland</span></div></div>`, "span2")}
-    ${card("link", "Info", `<p class="note"><a href="privacy.html">Privacybeleid</a></p>${PREVIEW ? "" : '<div class="actions"><button class="btn" data-a="logout">Afmelden</button></div>'}`)}</div>`;
+    ${card("link", "Info", `<p class="note"><a href="privacy.html">Privacybeleid</a></p>${PREVIEW ? "" : '<div class="actions"><button class="btn" data-a="logout">Afmelden</button></div>'}`)}
+    ${PREVIEW ? "" : card("dots", "Wachtwoord", `<form class="form" data-form="setpw"><input type="text" autocomplete="username" value="${esc(S.me?.email || "")}" hidden><label>Nieuw wachtwoord<input type="password" name="pw" autocomplete="new-password" minlength="10" required></label><div class="actions"><button class="btn">Instellen</button></div></form><p class="note">Handig voor de Jarvis-app op je beginscherm: daar log je zo zonder mail in.</p>`)}</div>`;
 }
 function loginView() {
   const mail = `<form class="form" data-form="mail"><input type="email" id="l-mail" placeholder="Je e-mailadres" required autocomplete="email"><button class="btn primary" ${S.busy ? "disabled" : ""}>Stuur me een code</button></form>`;
-  const code = `<p style="margin:0 0 14px">Open de link uit je mail <b>op dit toestel</b>, dan ben je meteen ingelogd. Kreeg je een code, vul die hieronder in.</p><form class="form" data-form="code"><input id="l-code" inputmode="numeric" placeholder="Code uit je mail" required autocomplete="one-time-code"><button class="btn primary" ${S.busy ? "disabled" : ""}>Inloggen</button></form>`;
+  const code = `<p style="margin:0 0 14px">Open de nieuwste link uit je mail <b>op dit toestel, in Safari</b>, dan ben je meteen ingelogd. Kreeg je een code, vul die hieronder in.</p><form class="form" data-form="code"><input id="l-code" inputmode="numeric" placeholder="Code uit je mail" required autocomplete="one-time-code"><button class="btn primary" ${S.busy ? "disabled" : ""}>Inloggen</button></form>`;
+  const pw = `<form class="form" data-form="pw"><input type="email" id="p-mail" placeholder="Je e-mailadres" required autocomplete="username"><input type="password" id="p-pw" placeholder="Wachtwoord" required autocomplete="current-password"><button class="btn primary" ${S.busy ? "disabled" : ""}>Inloggen</button></form>`;
+  const body = S.login.step === "pw" ? pw : S.login.step === "mail" ? mail : code;
+  const sw = S.login.step === "pw" ? '<a href="#" data-a="lmail">Inloggen met een link per mail</a>' : '<a href="#" data-a="lpw">Inloggen met wachtwoord</a>';
   return `<div class="login glass"><img src="icon.svg" alt=""><h1>Jarvis</h1><p>Je persoonlijke assistent: herstel, agenda, klanten en boekingen op één plek.</p>
-    ${S.login.step === "mail" ? mail : code}<p class="note" style="margin-top:18px"><a href="?voorbeeld">Bekijk een voorbeeld</a> · <a href="privacy.html">Privacybeleid</a></p></div>`;
+    ${body}<p class="note" style="margin-top:14px">${sw}</p><p class="note" style="margin-top:18px"><a href="?voorbeeld">Bekijk een voorbeeld</a> · <a href="privacy.html">Privacybeleid</a></p></div>`;
 }
 
 /* ---------- de stem ---------- */
@@ -242,6 +246,8 @@ async function speak(text) {
 
 /* ---------- acties ---------- */
 const A = {
+  lpw() { S.login.step = "pw"; render(); },
+  lmail() { S.login.step = "mail"; render(); },
   async logout() { await sb.auth.signOut(); location.hash = ""; location.reload(); },
   async readall() { await sb.from("j_notifications").update({ read: true }).eq("read", false); await load(); render(); },
   async cancel(id) { if (!confirm("Deze afspraak annuleren?")) return; const { error } = await sb.from("j_bookings").update({ status: "cancelled", updated_at: new Date().toISOString() }).eq("id", id); if (error) return toast("Annuleren lukte niet."); await load(); render(); toast("Afspraak geannuleerd"); },
@@ -262,6 +268,14 @@ document.addEventListener("submit", async e => {
     S.busy = true; render();
     const { error } = await sb.auth.verifyOtp({ email: S.login.email, token: $("#l-code").value.replace(/\s/g, ""), type: "email" });
     S.busy = false; if (error) { render(); toast("Die code klopt niet of is verlopen."); }
+  } else if (k === "pw") {
+    S.busy = true; render();
+    const { error } = await sb.auth.signInWithPassword({ email: $("#p-mail").value.trim(), password: $("#p-pw").value });
+    S.busy = false; if (error) { render(); toast("E-mail of wachtwoord klopt niet."); }
+  } else if (k === "setpw") {
+    if ((v.pw || "").length < 10) return toast("Kies minstens 10 tekens.");
+    const { error } = await sb.auth.updateUser({ password: v.pw });
+    if (error) return toast("Wachtwoord instellen lukte niet."); f.reset(); toast("Wachtwoord ingesteld");
   } else if (k === "client") {
     const { error } = await sb.from("j_clients").insert({ name: v.name.trim(), location: v.location, billing: v.billing, address: v.address || "", email: v.email || "" });
     if (error) return toast("Bewaren lukte niet."); await load(); render(); toast("Klant toegevoegd");
