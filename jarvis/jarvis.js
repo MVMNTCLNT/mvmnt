@@ -83,7 +83,7 @@ function render() {
   if (!PREVIEW && !S.me) { app.innerHTML = loginView(); mountOrb(); return; }
   if (!S.data) { app.innerHTML = `<main><p class="note">Even laden…</p></main>`; return; }
   const v = { vandaag: today, boekingen: bookingsView, klanten: clientsView, meer: moreView }[S.view] || today;
-  app.innerHTML = header() + `<main>${PREVIEW ? '<p class="banner">Voorbeeld met verzonnen gegevens. Log in voor je echte dag.</p>' : ""}${v()}</main>${drawer()}`;
+  app.innerHTML = header() + `<main>${PREVIEW ? '<p class="banner">Voorbeeld met verzonnen gegevens</p>' : ""}${v()}</main>${drawer()}`;
   movePill(); mountOrb(); mountSlide(); glow();
 }
 function header() {
@@ -121,58 +121,59 @@ function slotRow(x, up) {
   const map = x.loc === "home" && x.client?.address ? `<a class="btn small" href="https://maps.apple.com/?daddr=${encodeURIComponent(x.client.address)}" target="_blank" rel="noopener">Route</a>` : "";
   return `<div class="slot ${up ? "up" : ""} ${new Date(x.e) < Date.now() ? "done" : ""}"><time>${hm(x.t)}</time><div class="main"><span class="t">${esc(x.title)}</span><span class="s">${hm(x.t)}–${hm(x.e)} · ${where}</span></div>${map}</div>`;
 }
-function gauge(lbl, big, small, frac, low, target) {
-  const cx = 75, cy = 72, r = 58, a0 = 135, sweep = 270, pt = a => [cx + r * Math.cos(a * Math.PI / 180), cy + r * Math.sin(a * Math.PI / 180)];
-  const arc = (from, to) => { const [x1, y1] = pt(from), [x2, y2] = pt(to); return `M${x1.toFixed(1)} ${y1.toFixed(1)}A${r} ${r} 0 ${to - from > 180 ? 1 : 0} 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`; };
-  const f = Math.max(0.001, Math.min(1, frac || 0)), col = low ? "var(--warn)" : "url(#gold)";
-  return `<button class="gauge" ${target ? `data-a="go" data-v="${target}"` : ""}><svg viewBox="0 0 150 132" aria-hidden="true"><defs><linearGradient id="gold" x1="0" x2="1"><stop offset="0" stop-color="#8a6232"/><stop offset="1" stop-color="#f2dcb3"/></linearGradient></defs>
-    <path d="${arc(a0, a0 + sweep)}" fill="none" stroke="rgba(247,237,221,.14)" stroke-width="2.2" stroke-linecap="round"/>
-    <path d="${arc(a0, a0 + sweep * f)}" fill="none" stroke="${col}" stroke-width="2.6" stroke-linecap="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"><animate attributeName="stroke-dashoffset" from="1" to="0" dur="1.2s" fill="freeze" calcMode="spline" keySplines=".2 .8 .3 1" keyTimes="0;1"/></path></svg>
-    <span class="in"><span class="small ${low ? "low" : ""}">${esc(small)}</span><span class="big">${esc(big)}</span><span class="lbl">${esc(lbl)}</span></span></button>`;
+function bezel(frac, low) {
+  const ticks = [];
+  for (let n = 0; n < 72; n++) {
+    const a = (n / 72) * Math.PI * 2 - Math.PI / 2, major = n % 6 === 0, r1 = major ? 44.2 : 45.4, r2 = 47.4;
+    ticks.push(`<line x1="${50 + r1 * Math.cos(a)}" y1="${50 + r1 * Math.sin(a)}" x2="${50 + r2 * Math.cos(a)}" y2="${50 + r2 * Math.sin(a)}" stroke="rgba(241,231,216,${major ? .5 : .18})" stroke-width="${major ? .45 : .3}"/>`);
+  }
+  const f = Math.max(0, Math.min(1, frac || 0)), len = 2 * Math.PI * 49.4;
+  return `<svg class="bezel" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="bz" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4dfb4"/><stop offset="1" stop-color="#9a6c30"/></linearGradient></defs>
+    <circle cx="50" cy="50" r="49.4" fill="none" stroke="rgba(241,231,216,.08)" stroke-width=".5"/>
+    ${f ? `<circle cx="50" cy="50" r="49.4" fill="none" stroke="${low ? "var(--signal)" : "url(#bz)"}" stroke-width=".9" stroke-linecap="round" transform="rotate(-90 50 50)" stroke-dasharray="${len}" stroke-dashoffset="${len}"><animate attributeName="stroke-dashoffset" from="${len}" to="${len * (1 - f)}" dur="1.6s" fill="freeze" calcMode="spline" keySplines=".2 .8 .3 1" keyTimes="0;1"/></circle>` : ""}
+    ${ticks.join("")}<circle cx="50" cy="50" r="41" fill="none" stroke="rgba(241,231,216,.06)" stroke-width=".3"/></svg>`;
+}
+function wave(seed) {
+  let d = "M0 30", y = 30;
+  for (let x = 10; x <= 300; x += 10) { y = 30 + Math.sin(x / 23 + seed) * 12 + Math.sin(x / 9 + seed * 2) * 5; d += ` L${x} ${y.toFixed(1)}`; }
+  return `<svg class="wave" viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wv" x1="0" x2="1"><stop offset="0" stop-color="rgba(230,200,143,.15)"/><stop offset="1" stop-color="#e6c88f"/></linearGradient></defs><path d="${d}" fill="none" stroke="url(#wv)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
 }
 function today() {
   const k = S.day || dayKey(new Date()), items = todayItems(k), now = Date.now();
-  const todayList = todayItems(), left = todayList.filter(x => new Date(x.e) > now);
-  const next = left[0] || null;
-  const upIdx = k === dayKey(new Date()) ? items.findIndex(x => new Date(x.e) > now) : -1;
+  const left = items.filter(x => new Date(x.e) > now);
+  const next = k === dayKey(new Date()) ? left[0] : items[0];
   const h = S.data.health;
-  const g1 = h ? gauge("Herstel", h.recovery + "%", h.recovery >= 67 ? "Goed" : h.recovery >= 34 ? "Matig" : "Laag", h.recovery / 100, h.recovery < 34)
-               : gauge("Herstel", "–", "Whoop volgt", 0, false);
-  const g2 = h ? gauge("Slaap", h.sleep, "doel 7u", Math.min(1, (parseInt(h.sleep) + (parseInt(h.sleep.split(" ")[1]) || 0) / 60) / 8), parseInt(h.sleep) < 6)
-               : gauge("Vandaag", String(left.length), left.length === 1 ? "afspraak over" : "afspraken over", Math.min(1, left.length / 8), false, "boekingen");
-  const dash = `<section class="dash"><span class="date cap">${esc(fmt(new Date(), { weekday: "long", day: "numeric", month: "long" }))}</span><h1>${greet()}, Thomas</h1><div class="gauges">${g1}${g2}</div></section>`;
-  const stage = `<section class="stage"><canvas id="orb" aria-label="Jarvis, tik om te praten"></canvas><p class="say dim" id="say">Tik op de bol of schuif onderaan om te praten.</p></section>`;
+  const rec = h ? h.recovery : null;
   const low = S.data.clients.filter(c => c.billing === "card12" && (S.data.credits[c.id] ?? 0) <= 2);
-  const exp = `<svg class="exp" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M9.5 2.5h4v4M13.5 2.5l-5 5M6.5 13.5h-4v-4M2.5 13.5l5-5"/></svg>`;
-  const ticks = n => `<div class="ticks">${Array.from({ length: 15 }, (_, i) => `<i class="${i < n ? "on" : ""}" style="height:${i % 7 === 0 ? 22 : i % 2 ? 12 : 16}px"></i>`).join("")}</div>`;
-  const cardsHtml = [
-    next ? `<button class="glassc" data-a="go" data-v="boekingen">${exp}<b>Volgende</b><small>${hm(next.t)} · ${next.loc ? LOC[next.loc] : esc(next.src || "")}</small><span class="val">${esc(next.title)}</span></button>`
-         : `<button class="glassc" data-a="go" data-v="boekingen">${exp}<b>Volgende</b><small>Niets meer vandaag</small><span class="val">Vrij</span></button>`,
-    `<button class="glassc" data-a="go" data-v="boekingen">${exp}<b>Vandaag</b><small>${todayList.length} afspraken</small>${ticks(Math.round(15 * (todayList.length - left.length) / Math.max(1, todayList.length)))}<small>${todayList.length - left.length} gedaan</small></button>`,
-    `<button class="glassc" data-a="go" data-v="klanten">${exp}<b>Beurten</b><small>${low.length ? "Bijna op" : "Alles in orde"}</small><span class="val">${low.length ? esc(low.map(c => c.name).join(", ")) : "✓"}</span></button>`,
-    `<a class="glassc" href="../">${exp}<b>Training</b><small>${new Date().getDay() === 1 ? "Loopdag" : "Via MVMNT"}</small><span class="btn small">Open MVMNT</span></a>`
-  ].join("");
-  const cards = `<div class="strip cards">${cardsHtml}</div>`;
-  const slide = `<div class="slide" id="slide"><svg viewBox="0 0 420 118" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="tr" x1="0" x2="1"><stop offset="0" stop-color="rgba(214,168,94,.5)"/><stop offset="1" stop-color="rgba(214,168,94,.08)"/></linearGradient></defs><path d="M28 104 Q210 -18 392 104" fill="none" stroke="url(#tr)" stroke-width="16" stroke-linecap="round" opacity=".55"/><path d="M28 104 Q210 -18 392 104" fill="none" stroke="rgba(247,237,221,.12)" stroke-width="1"/></svg>
-    <span class="knob" id="knob" role="slider" aria-label="Schuif om te praten" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">${I.mic}</span><span class="hint">Schuif om te praten</span></div>
-    <form class="ask" id="ask" style="margin:6px auto 0;width:100%"><input type="text" id="q" placeholder="Of typ een vraag…" autocomplete="off" aria-label="Vraag aan Jarvis"><button type="button" class="mic" id="mic" aria-label="Praten">${I.mic}</button></form>`;
-  const plan = `<section><div class="sec"><h2>Agenda</h2><small>${items.length ? items.length + " gepland" : ""}</small></div><div class="plan">${week7()}
-    ${items.length ? items.map((x, i) => slotRow(x, i === upIdx)).join("") : '<p class="note">Niets gepland op deze dag. Clubplanner en Google verschijnen hier zodra je agenda gekoppeld is.</p>'}</div></section>`;
-  const notes = S.data.notes.length ? `<div class="list">${S.data.notes.map(n => `<div class="row"><span class="dot"></span><div class="main"><span class="t">${esc(n.message)}</span><span class="s">${esc(fmt(n.created_at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</span></div></div>`).join("")}</div>${PREVIEW ? "" : '<div class="actions"><button class="btn small" data-a="readall">Alles gelezen</button></div>'}`
-    : '<p class="note">Geen nieuwe meldingen.</p>';
-  return `${dash}${stage}${cards}${slide}<div class="cols"><div>${plan}</div><div><section><div class="sec"><h2>Meldingen</h2></div>${notes}</section></div></div>`;
+  const stat = (big, lbl, w, isLow, act) => `<button class="stat2 ${isLow ? "low" : ""}" ${act ? `data-a="go" data-v="${act}"` : ""}><b>${big}</b><span>${lbl}</span><i style="--w:${Math.round(w * 100)}%"></i></button>`;
+  const stats = `<div class="stats">${stat(rec != null ? rec + "%" : "–", rec != null ? "herstel" : "herstel (Whoop volgt)", (rec || 0) / 100, rec != null && rec < 34)}
+    ${stat(h ? esc(h.sleep.replace(" ", "")) : "–", "slaap", h ? Math.min(1, parseInt(h.sleep) / 8) : 0, h && parseInt(h.sleep) < 6)}
+    ${stat(`${items.length - left.length}/${items.length}`, "sessies vandaag", items.length ? (items.length - left.length) / items.length : 0, false, "boekingen")}</div>`;
+  const hero = `<section class="panel hero-p"><div class="hi"><small class="cap">${esc(fmt(new Date(), { weekday: "long", day: "numeric", month: "long" }))}</small><h1>${greet()},<br>Thomas</h1></div>
+    <button class="dial" id="dial" aria-label="Praat met Jarvis">${bezel(rec != null ? rec / 100 : 0, rec != null && rec < 34)}<canvas id="orb"></canvas><span class="state" id="state">${rec != null ? "herstel " + rec + "%" : "tik om te praten"}</span></button>
+    <p class="say dim" id="say">Tik op de wijzerplaat of schuif hieronder om te praten.</p>${stats}</section>`;
+  const nextP = next ? `<section class="panel next-p"><h2>Volgende sessie</h2><span class="when">${hm(next.t)}</span><span class="who">${esc(next.title)}</span>
+      <div class="meta"><span class="${next.loc ? "where " + next.loc : ""}">${next.loc ? LOC[next.loc] : esc(next.src || "")}${next.client?.address ? ", " + esc(next.client.address) : ""}</span>${next.loc === "home" && next.client?.address ? `<a class="btn small" href="https://maps.apple.com/?daddr=${encodeURIComponent(next.client.address)}" target="_blank" rel="noopener">Route</a>` : ""}</div></section>`
+    : `<section class="panel next-p"><h2>Volgende sessie</h2><span class="when">Vrij</span><span class="note">Geen sessies meer vandaag.</span></section>`;
+  const recP = `<section class="panel"><h2>Herstel deze week</h2>${h ? wave(rec / 17) + `<p class="note" style="margin-top:6px">HRV ${h.hrv} ms, rusthartslag ${h.rhr}. ${rec >= 67 ? "Ruimte voor een stevige sessie." : rec >= 34 ? "Houd het vandaag gematigd." : "Kies voor herstel."}</p>` : '<p class="empty-line">Zodra Whoop gekoppeld is, zie je hier je herstel van de voorbije zeven dagen.</p>'}</section>`;
+  const talk = `<section class="panel talk-p"><div class="slide" id="slide"><span class="fill" id="fill"></span><span class="knob" id="knob" role="button" tabindex="0" aria-label="Schuif om te praten">${I.mic}</span><span class="hint">Schuif om te praten</span></div>
+    <form class="ask" id="ask"><input type="text" id="q" placeholder="Of typ je vraag" autocomplete="off" aria-label="Vraag aan Jarvis"><button type="button" class="mic" id="mic" aria-label="Spreek je vraag in">${I.mic}</button></form></section>`;
+  const tl = items.length ? `<div class="timeline">${items.map(x => { const past = new Date(x.e) < now, cur = !past && x === left[0] && k === dayKey(new Date());
+      return `<div class="tl ${past ? "past" : ""} ${cur ? "now" : ""}"><time>${hm(x.t)}</time><div><b>${esc(x.title)}</b><small>${hm(x.t)} tot ${hm(x.e)}</small></div><span class="where ${x.loc || "extern"}">${x.loc ? LOC[x.loc] : esc(x.src || "")}</span></div>`; }).join("")}</div>`
+    : '<p class="empty-line">Niets gepland. Zodra je agenda gekoppeld is, verschijnen ook je Clubplanner-afspraken hier.</p>';
+  const agenda = `<section class="panel"><div class="tl-head"><h2>Vandaag</h2><small>${items.length} ${items.length === 1 ? "afspraak" : "afspraken"}</small></div>${tl}</section>`;
+  const alerts = `<section class="panel"><h2>Meldingen</h2>${S.data.notes.length ? `<div class="alerts">${S.data.notes.map(n => `<p><span>${esc(n.message)}</span><time>${esc(fmt(n.created_at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</time></p>`).join("")}</div>${PREVIEW ? "" : '<div class="actions" style="margin-top:10px"><button class="btn small" data-a="readall">Gelezen</button></div>'}` : '<p class="empty-line">Geen meldingen. Verplaatst een klant zijn sessie, dan zie je dat hier.</p>'}
+    ${low.length ? `<p class="note" style="margin-top:14px">Beurtenkaart bijna op: ${esc(low.map(c => c.name).join(", "))}.</p>` : ""}</section>`;
+  return `<div class="dash">${hero}<div class="side">${nextP}${recP}${talk}</div></div><div class="lower">${agenda}${alerts}</div>`;
 }
 function mountSlide() {
-  const box = $("#slide"), k = $("#knob"); if (!box || !k) return;
-  const P0 = [28, 104], P1 = [210, -18], P2 = [392, 104];
-  const at = t => { const u = 1 - t; return [u * u * P0[0] + 2 * u * t * P1[0] + t * t * P2[0], u * u * P0[1] + 2 * u * t * P1[1] + t * t * P2[1]]; };
-  const place = t => { const [x, y] = at(t); k.style.left = (x / 420 * 100) + "%"; k.style.top = (y / 118 * 100) + "%"; k.style.setProperty("--rot", (-38 + 76 * t) + "deg"); k.setAttribute("aria-valuenow", Math.round(t * 100)); };
-  place(0);
-  let drag = false, t = 0;
-  const tFrom = e => { const r = box.getBoundingClientRect(); return Math.max(0, Math.min(1, ((e.clientX - r.left) / r.width * 420 - 28) / 364)); };
-  k.addEventListener("pointerdown", e => { drag = true; k.classList.add("drag"); k.setPointerCapture(e.pointerId); });
-  k.addEventListener("pointermove", e => { if (!drag) return; t = tFrom(e); place(t); });
-  const end = () => { if (!drag) return; drag = false; k.classList.remove("drag"); if (t > 0.82) { place(1); setTimeout(() => place(0), 500); listen(); } else place(0); t = 0; };
+  const box = $("#slide"), k = $("#knob"), fill = $("#fill"); if (!box || !k) return;
+  let drag = false, x0 = 0, dx = 0;
+  const max = () => box.clientWidth - k.offsetWidth - 10;
+  const set = v => { k.style.transform = `translateX(${v}px)`; fill.style.width = (v + k.offsetWidth + 5) + "px"; };
+  k.addEventListener("pointerdown", e => { drag = true; x0 = e.clientX; k.classList.add("drag"); k.setPointerCapture(e.pointerId); });
+  k.addEventListener("pointermove", e => { if (!drag) return; dx = Math.max(0, Math.min(max(), e.clientX - x0)); set(dx); });
+  const end = () => { if (!drag) return; drag = false; k.classList.remove("drag"); const done = dx > max() * 0.85; set(done ? max() : 0); if (done) { listen(); setTimeout(() => set(0), 700); } fill.style.width = done ? "100%" : "0"; setTimeout(() => fill.style.width = "0", 700); dx = 0; };
   k.addEventListener("pointerup", end); k.addEventListener("pointercancel", end);
   k.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); listen(); } });
 }
@@ -232,17 +233,16 @@ function loginView() {
   const pw = `<form class="form" data-form="pw"><input type="email" id="p-mail" placeholder="thomas@zweet.club" required autocomplete="username"><input type="password" id="p-pw" placeholder="Wachtwoord" required autocomplete="current-password"><button class="btn primary" ${S.busy ? "disabled" : ""}>Inloggen</button></form>`;
   const body = S.login.step === "pw" ? pw : S.login.step === "mail" ? mail : code;
   const sw = S.login.step === "pw" ? '<a href="#" data-a="lmail">Inloggen met een link per mail</a>' : '<a href="#" data-a="lpw">Inloggen met wachtwoord</a>';
-  return `<main class="login"><section class="cover home jarvis" style="min-height:360px"><canvas id="orb" aria-label="Jarvis"></canvas><div class="hi"><small>Je persoonlijke assistent</small><h1>Jarvis</h1></div><span></span></section>
+  return `<main class="login"><section class="panel hero-p"><div class="hi"><small>Je persoonlijke assistent</small><h1>Jarvis</h1></div><div class="dial">${bezel(0)}<canvas id="orb"></canvas></div></section>
     <div class="lform">${body}<p class="note">${sw} · <a href="?voorbeeld">Voorbeeld</a> · <a href="privacy.html">Privacy</a></p></div></main>`;
 }
 /* ---------- de stem ---------- */
 let orb, audioCtx, rec;
 function mountOrb() {
   const c = $("#orb"); if (!c) return;
-  const wide = innerWidth > 900;
-  const login = !!c.closest(".login"); c.dataset.x = 0.5; c.dataset.y = login ? 0.6 : 0.5; c.dataset.r = login ? 0.26 : (wide ? 0.4 : 0.36);
+  c.dataset.x = 0.5; c.dataset.y = 0.5; c.dataset.r = 0.36;
   orb = new JarvisOrb(c);
-  c.addEventListener("click", listen); $("#mic")?.addEventListener("click", listen);
+  $("#dial")?.addEventListener("click", listen); $("#mic")?.addEventListener("click", listen);
   $("#ask")?.addEventListener("submit", e => { e.preventDefault(); const q = $("#q").value.trim(); if (q) { $("#q").value = ""; ask(q); } });
 }
 function say(t, dim) { const el = $("#say"); if (el) { el.textContent = t; el.classList.toggle("dim", !!dim); } }

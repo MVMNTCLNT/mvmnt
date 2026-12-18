@@ -6,7 +6,7 @@
     this.c = canvas; this.x = canvas.getContext("2d");
     this.state = "idle"; this.level = 0; this.target = 0; this.t = 0;
     this.analyser = null; this.buf = null;
-    const N = 260, pts = [];
+    const N = 420, pts = [];
     for (let i = 0; i < N; i++) {
       const y = 1 - (i / (N - 1)) * 2, r = Math.sqrt(1 - y * y), th = i * 2.39996;
       pts.push({ x: Math.cos(th) * r, y, z: Math.sin(th) * r, j: Math.random() * TAU });
@@ -15,7 +15,7 @@
     const pairs = [];
     for (let i = 0; i < N; i++) for (let k = i + 1; k < N; k++) {
       const a = pts[i], b = pts[k], d = (a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a.z - b.z) ** 2;
-      if (d < 0.045) pairs.push([i, k]);
+      if (d < 0.028) pairs.push([i, k]);
     }
     this.pairs = pairs;
     this.dust = Array.from({ length: 90 }, () => ({ a: Math.random() * TAU, b: Math.random() * TAU, r: 1.15 + Math.random() * 0.9, s: 0.2 + Math.random() }));
@@ -59,7 +59,7 @@
       const s = 2.6 / (2.6 + z2);
       return { X: cx + x1 * R * s, Y: cy + y2 * R * s, z: z2 };
     });
-    g.lineWidth = 0.8 * this.d;
+    g.globalCompositeOperation = "lighter"; g.lineWidth = 0.6 * this.d;
     for (const [i, k] of this.pairs) {
       const a = P[i], b = P[k], depth = (2 - (a.z + b.z) / 2) / 3;
       g.strokeStyle = `rgba(226,200,160,${(0.08 + depth * 0.32) * (0.75 + this.level)})`;
@@ -70,6 +70,7 @@
       g.fillStyle = `rgba(250,238,218,${0.25 + depth * 0.75})`;
       g.beginPath(); g.arc(p.X, p.Y, (0.8 + depth * 1.6) * this.d, 0, TAU); g.fill();
     }
+    g.globalCompositeOperation = "source-over";
     for (const q of this.dust) {
       q.a += dt * 0.15 * q.s; q.b += dt * 0.11 * q.s;
       const rr = R * (q.r + this.level * 0.6);
