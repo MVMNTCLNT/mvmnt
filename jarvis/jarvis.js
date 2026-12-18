@@ -183,7 +183,7 @@ function moreView() {
 }
 function loginView() {
   const mail = `<form class="form" data-form="mail"><input type="email" id="l-mail" placeholder="Je e-mailadres" required autocomplete="email"><button class="btn primary" ${S.busy ? "disabled" : ""}>Stuur me een code</button></form>`;
-  const code = `<form class="form" data-form="code"><input id="l-code" inputmode="numeric" placeholder="Code uit je mail" required autocomplete="one-time-code"><button class="btn primary" ${S.busy ? "disabled" : ""}>Inloggen</button></form>`;
+  const code = `<p style="margin:0 0 14px">Open de link uit je mail <b>op dit toestel</b>, dan ben je meteen ingelogd. Kreeg je een code, vul die hieronder in.</p><form class="form" data-form="code"><input id="l-code" inputmode="numeric" placeholder="Code uit je mail" required autocomplete="one-time-code"><button class="btn primary" ${S.busy ? "disabled" : ""}>Inloggen</button></form>`;
   return `<div class="login glass"><img src="icon.svg" alt=""><h1>Jarvis</h1><p>Je persoonlijke assistent: herstel, agenda, klanten en boekingen op één plek.</p>
     ${S.login.step === "mail" ? mail : code}<p class="note" style="margin-top:18px"><a href="?voorbeeld">Bekijk een voorbeeld</a> · <a href="privacy.html">Privacybeleid</a></p></div>`;
 }
