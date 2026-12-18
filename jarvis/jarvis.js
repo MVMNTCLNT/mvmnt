@@ -77,112 +77,148 @@ function sample() {
     health: { recovery: 74, hrv: 68, rhr: 52, sleep: "7u 12m", strain: 11.4 } };
 }
 const clientOf = id => S.data.clients.find(c => c.id === id) || { name: "Onbekend" };
-/* ---------- schermen in MVMNT-stijl ---------- */
+/* ---------- JARVIS OS · licht HUD ---------- */
+const LOGO = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 5h18l-9 15z" stroke="var(--blue)"/><path d="M7.5 7.5h9L12 15z" fill="var(--blue-soft)"/></svg>`;
 function render() {
   const app = $("#app");
-  if (!PREVIEW && !S.me) { app.innerHTML = loginView(); mountOrb(); return; }
-  if (!S.data) { app.innerHTML = `<main><p class="note">Even laden…</p></main>`; return; }
+  if (!PREVIEW && !S.me) { app.innerHTML = topbar(false) + loginView(); mountOrb(); return; }
+  if (!S.data) { app.innerHTML = topbar(false) + `<main class="login"><p class="note">Even laden…</p></main>`; return; }
   const v = { vandaag: today, boekingen: bookingsView, klanten: clientsView, meer: moreView }[S.view] || today;
-  app.innerHTML = header() + `<main>${PREVIEW ? '<p class="banner">Voorbeeld met verzonnen gegevens</p>' : ""}${v()}</main>${drawer()}`;
-  movePill(); mountOrb(); mountSlide(); glow();
+  app.innerHTML = topbar(true) + `<div class="layout"><aside class="rail">${nav()}${sysPanel()}</aside><main>${PREVIEW ? '<p class="banner">VOORBEELD · verzonnen gegevens</p>' : ""}${v()}</main></div>${drawer()}`;
+  mountOrb(); mountVoice(); loadWeather();
 }
-function header() {
-  const t = (k, icon, l) => `<a href="#${k}" data-tab="${k}" ${S.view === k ? 'aria-current="page"' : ""}>${icon}<span>${l}</span></a>`;
-  return `<header class="top"><div class="top-in"><a class="brand" href="#vandaag"><img src="icon.svg" alt="">JARVIS</a>
-    <nav class="tabs" aria-label="Onderdelen"><span class="pill"></span>${t("vandaag", I.orb, "Vandaag")}${t("boekingen", I.cal, "Boekingen")}${t("klanten", I.people, "Klanten")}${t("meer", I.more, "Meer")}</nav>
-    <span class="clock" id="clock">${hm(new Date())}</span></div></header>`;
+function topbar(full) {
+  return `<header class="topbar"><div class="topbar-in"><div class="os">JARVIS OS<small>v1.0 · ${esc(S.me?.email || (PREVIEW ? "voorbeeld" : "Thomas"))}</small></div>
+    <a class="logo" href="#vandaag">${LOGO}JARVIS</a>
+    <div class="when"><span class="mono" id="clock">${hm(new Date())}</span><small class="cap">${esc(fmt(new Date(), { weekday: "long", day: "numeric", month: "long" }))}</small></div></div></header>`;
 }
-function movePill() {
-  const nav = $(".tabs"), pill = nav?.querySelector(".pill"), on = nav?.querySelector('[aria-current="page"]');
-  if (!pill || !on) return;
-  pill.style.width = on.offsetWidth + "px"; pill.style.height = on.offsetHeight + "px";
-  pill.style.transform = `translate(${on.offsetLeft}px, ${on.offsetTop}px)`;
+function nav() {
+  const t = (k, icon, l) => `<a href="#${k}" ${S.view === k ? 'aria-current="page"' : ""}>${icon}<span>${l}</span></a>`;
+  return `<nav class="tabs" aria-label="Onderdelen">${t("vandaag", I.orb, "Dashboard")}${t("boekingen", I.cal, "Boekingen")}${t("klanten", I.people, "Klanten")}${t("meer", I.more, "Instellingen")}</nav>`;
 }
-function glow() {
-  document.querySelectorAll(".stat,.tool,.card,.tile,.feature,.glassc").forEach(el => el.addEventListener("pointermove", e => {
-    const r = el.getBoundingClientRect(); el.style.setProperty("--mx", e.clientX - r.left + "px"); el.style.setProperty("--my", e.clientY - r.top + "px");
-  }));
+function sysPanel() {
+  const h = S.data?.health, r = h?.recovery;
+  const word = r == null ? "WACHT OP WHOOP" : r >= 67 ? "OPTIMAAL" : r >= 34 ? "GEMATIGD" : "HERSTEL NODIG";
+  return `<section class="panel sys"><div class="ph"><h2>Systeemstatus</h2></div><div class="big ${r == null ? "" : r >= 67 ? "" : r >= 34 ? "mid" : "low"}" style="${r == null ? "font-size:15px;color:var(--muted)" : ""}">${word}</div>
+    <div class="gauge" style="margin:12px auto 0">${ring(r ?? 0, r != null && r < 34)}<div class="v"><b>${r ?? "–"}${r != null ? "%" : ""}</b><span>herstel</span></div></div></section>`;
+}
+let ringN = 0;
+function ring(p, low) {
+  const gid = "rg" + (++ringN), r = 52, len = 2 * Math.PI * r; let t = "";
+  for (let n = 0; n < 60; n++) { const a = n / 60 * 2 * Math.PI - Math.PI / 2, big = n % 5 === 0; t += `<line x1="${66 + 60 * Math.cos(a)}" y1="${66 + 60 * Math.sin(a)}" x2="${66 + (big ? 64 : 62.5) * Math.cos(a)}" y2="${66 + (big ? 64 : 62.5) * Math.sin(a)}" stroke="rgba(13,27,42,${big ? .35 : .15})" stroke-width="1"/>`; }
+  return `<svg viewBox="0 0 132 132" aria-hidden="true"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#12a9d8"/><stop offset="1" stop-color="#0b6fd6"/></linearGradient></defs>${t}
+    <circle cx="66" cy="66" r="${r}" fill="none" stroke="rgba(13,27,42,.07)" stroke-width="7"/>
+    <circle cx="66" cy="66" r="${r}" fill="none" stroke="${low ? "var(--red)" : `url(#${gid})`}" stroke-width="7" stroke-linecap="round" transform="rotate(-90 66 66)" stroke-dasharray="${len * p / 100} ${len}"/>
+    <circle cx="66" cy="66" r="42" fill="none" stroke="rgba(11,111,214,.18)" stroke-width="1" stroke-dasharray="2 4"/></svg>`;
+}
+function rings() {
+  let t = "";
+  for (let n = 0; n < 120; n++) { const a = n / 120 * 2 * Math.PI, big = n % 10 === 0; t += `<line x1="${50 + 47 * Math.cos(a)}" y1="${50 + 47 * Math.sin(a)}" x2="${50 + (big ? 50 : 48.6) * Math.cos(a)}" y2="${50 + (big ? 50 : 48.6) * Math.sin(a)}" stroke="rgba(11,111,214,${big ? .7 : .3})" stroke-width="${big ? .5 : .3}"/>`; }
+  return `<svg class="rings" viewBox="0 0 100 100" aria-hidden="true"><g class="spin">${t}</g>
+    <circle cx="50" cy="50" r="44" fill="none" stroke="rgba(11,111,214,.35)" stroke-width=".35"/>
+    <g class="spin2"><circle cx="50" cy="50" r="40.5" fill="none" stroke="rgba(18,169,216,.55)" stroke-width=".8" stroke-dasharray="14 6 3 6"/></g>
+    <circle cx="50" cy="50" r="36" fill="none" stroke="rgba(11,111,214,.15)" stroke-width=".3"/>
+    <path d="M50 3.5v3M50 93.5v3M3.5 50h3M93.5 50h3" stroke="var(--blue)" stroke-width=".7"/></svg>`;
 }
 function todayItems(k = dayKey(new Date())) {
   const b = S.data.bookings.filter(x => dayKey(x.starts_at) === k && x.status === "booked").map(x => ({ id: x.id, t: x.starts_at, e: x.ends_at, title: clientOf(x.client_id).name, loc: x.location, client: clientOf(x.client_id) }));
   const y = S.data.busy.filter(x => dayKey(x.starts_at) === k).map(x => ({ t: x.starts_at, e: x.ends_at, title: x.title, src: x.source }));
   return b.concat(y).sort((a, c) => new Date(a.t) - new Date(c.t));
 }
-function week7() {
-  const out = [], sel = S.day || dayKey(new Date());
-  for (let i = 0; i < 7; i++) {
-    const d = new Date(); d.setDate(d.getDate() + i); const k = dayKey(d), n = todayItems(k).length;
-    out.push(`<button data-a="day" data-v="${k}" class="${i === 0 ? "now" : ""}" aria-pressed="${k === sel}"><small>${esc(fmt(d, { weekday: "short" }).replace(".", ""))}</small><b>${fmt(d, { day: "numeric" })}</b><span class="n">${n ? n + "×" : ""}</span></button>`);
-  }
-  return `<div class="week7">${out.join("")}</div>`;
+function calendar() {
+  const now = new Date(), y = +fmt(now, { year: "numeric" }), m = +fmt(now, { month: "numeric" }) - 1;
+  const first = new Date(Date.UTC(y, m, 1, 12)), start = (first.getUTCDay() + 6) % 7, days = new Date(Date.UTC(y, m + 1, 0, 12)).getUTCDate();
+  const sel = S.day || dayKey(now), todayK = dayKey(now);
+  let cells = ["ma", "di", "wo", "do", "vr", "za", "zo"].map(d => `<span>${d}</span>`).join("");
+  for (let i = 0; i < start; i++) cells += `<button class="out" disabled></button>`;
+  for (let d = 1; d <= days; d++) { const k = dayKey(new Date(Date.UTC(y, m, d, 12))), has = todayItems(k).length;
+    cells += `<button data-a="day" data-v="${k}" class="${k === todayK ? "today" : ""} ${has ? "has" : ""}" aria-pressed="${k === sel}">${d}</button>`; }
+  return `<div class="cal">${cells}</div>`;
 }
-function slotRow(x, up) {
-  const where = x.loc ? `<span class="loc loc-${x.loc}">${LOC[x.loc]}</span>` : x.src ? `<span>${esc(x.src)}</span>` : "";
-  const map = x.loc === "home" && x.client?.address ? `<a class="btn small" href="https://maps.apple.com/?daddr=${encodeURIComponent(x.client.address)}" target="_blank" rel="noopener">Route</a>` : "";
-  return `<div class="slot ${up ? "up" : ""} ${new Date(x.e) < Date.now() ? "done" : ""}"><time>${hm(x.t)}</time><div class="main"><span class="t">${esc(x.title)}</span><span class="s">${hm(x.t)}–${hm(x.e)} · ${where}</span></div>${map}</div>`;
+function weekChart() {
+  const cols = []; let max = 1;
+  for (let i = 0; i < 7; i++) { const d = new Date(); d.setDate(d.getDate() + i); const n = todayItems(dayKey(d)).length; max = Math.max(max, n); cols.push([fmt(d, { weekday: "short" }).replace(".", ""), n]); }
+  const W = 300, H = 120, bw = 22, gap = (W - 7 * bw) / 6;
+  const pts = cols.map(([, n], i) => [i * (bw + gap) + bw / 2, H - 18 - (n / max) * (H - 36)]);
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Sessies per dag, komende zeven dagen">
+    ${[0, 1, 2].map(g => `<line x1="0" x2="${W}" y1="${18 + g * (H - 36) / 2}" y2="${18 + g * (H - 36) / 2}" stroke="rgba(13,27,42,.07)"/>`).join("")}
+    ${cols.map(([l, n], i) => `<rect x="${i * (bw + gap)}" y="${H - 18 - (n / max) * (H - 36)}" width="${bw}" height="${(n / max) * (H - 36)}" rx="3" fill="url(#bar)"/><text x="${i * (bw + gap) + bw / 2}" y="${H - 4}" text-anchor="middle">${l}</text>${n ? `<text x="${i * (bw + gap) + bw / 2}" y="${H - 22 - (n / max) * (H - 36)}" text-anchor="middle" style="fill:var(--ink)">${n}</text>` : ""}`).join("")}
+    <polyline points="${pts.map(p => p.join(",")).join(" ")}" fill="none" stroke="#e0424b" stroke-width="1.4" stroke-linejoin="round" opacity=".7"/>
+    <defs><linearGradient id="bar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#12a9d8"/><stop offset="1" stop-color="rgba(11,111,214,.25)"/></linearGradient></defs></svg>`;
 }
-function bezel(frac, low) {
-  const ticks = [];
-  for (let n = 0; n < 72; n++) {
-    const a = (n / 72) * Math.PI * 2 - Math.PI / 2, major = n % 6 === 0, r1 = major ? 44.2 : 45.4, r2 = 47.4;
-    ticks.push(`<line x1="${50 + r1 * Math.cos(a)}" y1="${50 + r1 * Math.sin(a)}" x2="${50 + r2 * Math.cos(a)}" y2="${50 + r2 * Math.sin(a)}" stroke="rgba(241,231,216,${major ? .5 : .18})" stroke-width="${major ? .45 : .3}"/>`);
-  }
-  const f = Math.max(0, Math.min(1, frac || 0)), len = 2 * Math.PI * 49.4;
-  return `<svg class="bezel" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="bz" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4dfb4"/><stop offset="1" stop-color="#9a6c30"/></linearGradient></defs>
-    <circle cx="50" cy="50" r="49.4" fill="none" stroke="rgba(241,231,216,.08)" stroke-width=".5"/>
-    ${f ? `<circle cx="50" cy="50" r="49.4" fill="none" stroke="${low ? "var(--signal)" : "url(#bz)"}" stroke-width=".9" stroke-linecap="round" transform="rotate(-90 50 50)" stroke-dasharray="${len}" stroke-dashoffset="${len}"><animate attributeName="stroke-dashoffset" from="${len}" to="${len * (1 - f)}" dur="1.6s" fill="freeze" calcMode="spline" keySplines=".2 .8 .3 1" keyTimes="0;1"/></circle>` : ""}
-    ${ticks.join("")}<circle cx="50" cy="50" r="41" fill="none" stroke="rgba(241,231,216,.06)" stroke-width=".3"/></svg>`;
+const WX = { 0: ["Helder", "sun"], 1: ["Vooral helder", "sun"], 2: ["Half bewolkt", "cloudsun"], 3: ["Bewolkt", "cloud"], 45: ["Mist", "cloud"], 48: ["Mist", "cloud"], 51: ["Motregen", "rain"], 53: ["Motregen", "rain"], 55: ["Motregen", "rain"], 61: ["Lichte regen", "rain"], 63: ["Regen", "rain"], 65: ["Zware regen", "rain"], 71: ["Sneeuw", "snow"], 73: ["Sneeuw", "snow"], 75: ["Sneeuw", "snow"], 80: ["Buien", "rain"], 81: ["Buien", "rain"], 82: ["Zware buien", "rain"], 95: ["Onweer", "rain"] };
+const WXI = { sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>', cloud: '<path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 18z"/>', cloudsun: '<path d="M8 18h9a3.5 3.5 0 0 0 0-7 5 5 0 0 0-9.6 1.2A2.9 2.9 0 0 0 8 18z"/><path d="M8.5 4.5v1.5M4 9h1.5M5.3 5.8l1 1"/>', rain: '<path d="M7 15h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 15z"/><path d="M8 18l-1 2.5M12 18l-1 2.5M16 18l-1 2.5"/>', snow: '<path d="M7 15h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 15z"/><path d="M8 19h.01M12 20h.01M16 19h.01"/>' };
+function weatherBody() {
+  const w = S.wx;
+  if (!w) return '<p class="empty-line">Weer laden…</p>';
+  if (w.error) return '<p class="empty-line">Het weer kon niet geladen worden.</p>';
+  const [txt, ico] = WX[w.code] || ["", "cloud"];
+  return `<div class="weather"><svg class="wx-ico i" viewBox="0 0 24 24">${WXI[ico]}</svg><div><div class="t">${Math.round(w.temp)}<sup>°C</sup></div><div class="desc">${txt} · Gent</div></div></div>
+    <div class="wx-days">${w.days.map(d => `<div><small>${esc(d.d)}</small>${Math.round(d.max)}° / ${Math.round(d.min)}°</div>`).join("")}</div>`;
 }
-function wave(seed) {
-  let d = "M0 30", y = 30;
-  for (let x = 10; x <= 300; x += 10) { y = 30 + Math.sin(x / 23 + seed) * 12 + Math.sin(x / 9 + seed * 2) * 5; d += ` L${x} ${y.toFixed(1)}`; }
-  return `<svg class="wave" viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wv" x1="0" x2="1"><stop offset="0" stop-color="rgba(230,200,143,.15)"/><stop offset="1" stop-color="#e6c88f"/></linearGradient></defs><path d="${d}" fill="none" stroke="url(#wv)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
+async function loadWeather() {
+  if (S.view !== "vandaag" || S.wxLoading || (S.wx && Date.now() - S.wx.at < 30 * 60000)) return;
+  if (PREVIEW) { S.wx = { at: Date.now(), temp: 6, code: 2, days: ["za", "zo", "ma", "di", "wo"].map((d, i) => ({ d, max: 7 + i % 3, min: 2 + i % 2 })) }; const el = $("#wx"); if (el) el.innerHTML = weatherBody(); return; }
+  S.wxLoading = true;
+  try {
+    const r = await fetch("https://api.open-meteo.com/v1/forecast?latitude=51.05&longitude=3.72&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=Europe%2FBrussels&forecast_days=6");
+    const j = await r.json();
+    S.wx = { at: Date.now(), temp: j.current.temperature_2m, code: j.current.weather_code, days: j.daily.time.slice(1, 6).map((t, i) => ({ d: fmt(t + "T12:00:00", { weekday: "short" }).replace(".", ""), max: j.daily.temperature_2m_max[i + 1], min: j.daily.temperature_2m_min[i + 1] })) };
+  } catch { S.wx = { at: Date.now(), error: true }; }
+  S.wxLoading = false; const el = $("#wx"); if (el) el.innerHTML = weatherBody();
 }
 function today() {
-  const k = S.day || dayKey(new Date()), items = todayItems(k), now = Date.now();
+  const k = S.day || dayKey(new Date()), items = todayItems(k), now = Date.now(), isToday = k === dayKey(new Date());
   const left = items.filter(x => new Date(x.e) > now);
-  const next = k === dayKey(new Date()) ? left[0] : items[0];
-  const h = S.data.health;
-  const rec = h ? h.recovery : null;
+  const h = S.data.health, r = h?.recovery;
+  const meter = (lbl, val, w, low) => `<div class="meter ${low ? "low" : ""}"><span>${lbl}</span><b>${val}</b><i style="--w:${Math.round(w * 100)}%"></i></div>`;
+  const body = `<section class="panel"><div class="ph"><h2>Lichaam</h2><small>WHOOP</small></div>${h ? `<div class="body-p"><div class="gauge">${ring(r, r < 34)}<div class="v"><b>${r}%</b><span>herstel</span></div></div><div class="meters">
+      ${meter("Slaap", esc(h.sleep), Math.min(1, parseInt(h.sleep) / 8), parseInt(h.sleep) < 6)}${meter("HRV", h.hrv + " ms", Math.min(1, h.hrv / 100))}${meter("Rusthartslag", h.rhr + " bpm", Math.min(1, (90 - h.rhr) / 50))}${meter("Strain", h.strain, h.strain / 21)}</div></div>`
+    : '<p class="empty-line">Zodra Whoop gekoppeld is, zie je hier herstel, slaap, HRV en strain.</p>'}</section>`;
+  const core = `<section class="panel core"><div class="ph" style="width:100%"><h2>Jarvis-kern</h2><small id="state">${S.voiceOk === true ? "ONLINE" : PREVIEW ? "VOORBEELD" : "STAND-BY"}</small></div>
+    <button class="reactor" id="dial" aria-label="Praat met Jarvis">${rings()}<canvas id="orb"></canvas></button>
+    <p class="say dim" id="say">Tik op de kern of de microfoon en stel je vraag.</p>
+    <div class="core-stats"><div><small>Brein</small><b>Claude</b></div><div><small>Stem</small><b>ElevenLabs</b></div><div><small>Vandaag</small><b>${left.length} open</b></div></div></section>`;
+  const wx = `<section class="panel"><div class="ph"><h2>Weer</h2><small>GENT</small></div><div id="wx">${weatherBody()}</div></section>`;
+  const tl = items.length ? `<div class="timeline">${items.map(x => { const past = new Date(x.e) < now, cur = isToday && !past && x === left[0];
+      return `<div class="tl ${past ? "past" : ""} ${cur ? "now" : ""}"><time>${hm(x.t)}</time><div><b>${esc(x.title)}</b><small>tot ${hm(x.e)}</small></div><span class="where ${x.loc || "extern"}">${x.loc ? LOC[x.loc] : esc(x.src || "")}</span></div>`; }).join("")}</div>`
+    : '<p class="empty-line">Niets gepland op deze dag.</p>';
+  const agenda = `<section class="panel"><div class="ph"><h2>Agenda</h2><small class="cap">${esc(fmt(new Date(), { month: "long", year: "numeric" }).toUpperCase())}</small></div>${calendar()}</section>`;
+  const dayP = `<section class="panel"><div class="ph"><h2>${isToday ? "Vandaag" : esc(fmt(k.split("/").reverse().join("-") + "T12:00:00", { weekday: "long", day: "numeric", month: "short" }))}</h2><small>${items.length} SESSIES</small></div>${tl}</section>`;
+  const voice = `<section class="panel voice-p"><div class="ph" style="width:100%"><h2>Spraak</h2><small>NL-BE</small></div><div class="wavebars" id="bars">${Array.from({ length: 36 }, () => "<i></i>").join("")}</div>
+    <button class="mic" id="mic" aria-label="Spreek je vraag in">${I.mic}</button><span class="note">Tik om te spreken</span>
+    <form class="ask" id="ask"><input type="text" id="q" placeholder="Of typ je vraag" autocomplete="off" aria-label="Vraag aan Jarvis"><button class="go" aria-label="Verstuur">${I.arrow}</button></form></section>`;
+  const week = `<section class="panel"><div class="ph"><h2>Komende week</h2><small>SESSIES PER DAG</small></div>${weekChart()}</section>`;
   const low = S.data.clients.filter(c => c.billing === "card12" && (S.data.credits[c.id] ?? 0) <= 2);
-  const stat = (big, lbl, w, isLow, act) => `<button class="stat2 ${isLow ? "low" : ""}" ${act ? `data-a="go" data-v="${act}"` : ""}><b>${big}</b><span>${lbl}</span><i style="--w:${Math.round(w * 100)}%"></i></button>`;
-  const stats = `<div class="stats">${stat(rec != null ? rec + "%" : "–", rec != null ? "herstel" : "herstel (Whoop volgt)", (rec || 0) / 100, rec != null && rec < 34)}
-    ${stat(h ? esc(h.sleep.replace(" ", "")) : "–", "slaap", h ? Math.min(1, parseInt(h.sleep) / 8) : 0, h && parseInt(h.sleep) < 6)}
-    ${stat(`${items.length - left.length}/${items.length}`, "sessies vandaag", items.length ? (items.length - left.length) / items.length : 0, false, "boekingen")}</div>`;
-  const hero = `<section class="panel hero-p"><div class="hi"><small class="cap">${esc(fmt(new Date(), { weekday: "long", day: "numeric", month: "long" }))}</small><h1>${greet()},<br>Thomas</h1></div>
-    <button class="dial" id="dial" aria-label="Praat met Jarvis">${bezel(rec != null ? rec / 100 : 0, rec != null && rec < 34)}<canvas id="orb"></canvas><span class="state" id="state">${rec != null ? "herstel " + rec + "%" : "tik om te praten"}</span></button>
-    <p class="say dim" id="say">Tik op de wijzerplaat of schuif hieronder om te praten.</p>${stats}</section>`;
-  const nextP = next ? `<section class="panel next-p"><h2>Volgende sessie</h2><span class="when">${hm(next.t)}</span><span class="who">${esc(next.title)}</span>
-      <div class="meta"><span class="${next.loc ? "where " + next.loc : ""}">${next.loc ? LOC[next.loc] : esc(next.src || "")}${next.client?.address ? ", " + esc(next.client.address) : ""}</span>${next.loc === "home" && next.client?.address ? `<a class="btn small" href="https://maps.apple.com/?daddr=${encodeURIComponent(next.client.address)}" target="_blank" rel="noopener">Route</a>` : ""}</div></section>`
-    : `<section class="panel next-p"><h2>Volgende sessie</h2><span class="when">Vrij</span><span class="note">Geen sessies meer vandaag.</span></section>`;
-  const recP = `<section class="panel"><h2>Herstel deze week</h2>${h ? wave(rec / 17) + `<p class="note" style="margin-top:6px">HRV ${h.hrv} ms, rusthartslag ${h.rhr}. ${rec >= 67 ? "Ruimte voor een stevige sessie." : rec >= 34 ? "Houd het vandaag gematigd." : "Kies voor herstel."}</p>` : '<p class="empty-line">Zodra Whoop gekoppeld is, zie je hier je herstel van de voorbije zeven dagen.</p>'}</section>`;
-  const talk = `<section class="panel talk-p"><div class="slide" id="slide"><span class="fill" id="fill"></span><span class="knob" id="knob" role="button" tabindex="0" aria-label="Schuif om te praten">${I.mic}</span><span class="hint">Schuif om te praten</span></div>
-    <form class="ask" id="ask"><input type="text" id="q" placeholder="Of typ je vraag" autocomplete="off" aria-label="Vraag aan Jarvis"><button type="button" class="mic" id="mic" aria-label="Spreek je vraag in">${I.mic}</button></form></section>`;
-  const tl = items.length ? `<div class="timeline">${items.map(x => { const past = new Date(x.e) < now, cur = !past && x === left[0] && k === dayKey(new Date());
-      return `<div class="tl ${past ? "past" : ""} ${cur ? "now" : ""}"><time>${hm(x.t)}</time><div><b>${esc(x.title)}</b><small>${hm(x.t)} tot ${hm(x.e)}</small></div><span class="where ${x.loc || "extern"}">${x.loc ? LOC[x.loc] : esc(x.src || "")}</span></div>`; }).join("")}</div>`
-    : '<p class="empty-line">Niets gepland. Zodra je agenda gekoppeld is, verschijnen ook je Clubplanner-afspraken hier.</p>';
-  const agenda = `<section class="panel"><div class="tl-head"><h2>Vandaag</h2><small>${items.length} ${items.length === 1 ? "afspraak" : "afspraken"}</small></div>${tl}</section>`;
-  const alerts = `<section class="panel"><h2>Meldingen</h2>${S.data.notes.length ? `<div class="alerts">${S.data.notes.map(n => `<p><span>${esc(n.message)}</span><time>${esc(fmt(n.created_at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</time></p>`).join("")}</div>${PREVIEW ? "" : '<div class="actions" style="margin-top:10px"><button class="btn small" data-a="readall">Gelezen</button></div>'}` : '<p class="empty-line">Geen meldingen. Verplaatst een klant zijn sessie, dan zie je dat hier.</p>'}
-    ${low.length ? `<p class="note" style="margin-top:14px">Beurtenkaart bijna op: ${esc(low.map(c => c.name).join(", "))}.</p>` : ""}</section>`;
-  return `<div class="dash">${hero}<div class="side">${nextP}${recP}${talk}</div></div><div class="lower">${agenda}${alerts}</div>`;
+  const alerts = `<section class="panel"><div class="ph"><h2>Meldingen</h2><small>${S.data.notes.length + low.length}</small></div><div class="alerts">
+    ${S.data.notes.map(n => `<p><span>${esc(n.message)}</span><time>${esc(fmt(n.created_at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</time></p>`).join("")}
+    ${low.map(c => `<p><span>Beurtenkaart van ${esc(c.name)} bijna op</span><span class="badge warn">${S.data.credits[c.id] ?? 0} over</span></p>`).join("")}
+    ${!S.data.notes.length && !low.length ? '<p><span class="empty-line">Alles rustig. Verplaatst een klant een sessie, dan zie je dat hier.</span></p>' : ""}</div>
+    ${S.data.notes.length && !PREVIEW ? '<div class="actions" style="margin-top:10px"><button class="btn small" data-a="readall">Gelezen</button></div>' : ""}</section>`;
+  const st = (t, b, on) => `<p><span><b>${t}</b></span><span class="badge ${on ? "on" : ""}">${b}</span></p>`;
+  const links = `<section class="panel"><div class="ph"><h2>Koppelingen</h2></div><div class="status">${st("Stem en brein", S.voiceOk === true ? "ACTIEF" : "SLEUTELS NODIG", S.voiceOk === true)}${st("Agenda en Clubplanner", "VOLGENDE STAP")}${st("Whoop", "VOLGENDE STAP")}${st("Garmin", "FASE 2")}</div></section>`;
+  return `<div class="hud">${body}${core}${wx}${agenda}${dayP}${voice}${week}${alerts}${links}</div>`;
 }
-function mountSlide() {
-  const box = $("#slide"), k = $("#knob"), fill = $("#fill"); if (!box || !k) return;
-  let drag = false, x0 = 0, dx = 0;
-  const max = () => box.clientWidth - k.offsetWidth - 10;
-  const set = v => { k.style.transform = `translateX(${v}px)`; fill.style.width = (v + k.offsetWidth + 5) + "px"; };
-  k.addEventListener("pointerdown", e => { drag = true; x0 = e.clientX; k.classList.add("drag"); k.setPointerCapture(e.pointerId); });
-  k.addEventListener("pointermove", e => { if (!drag) return; dx = Math.max(0, Math.min(max(), e.clientX - x0)); set(dx); });
-  const end = () => { if (!drag) return; drag = false; k.classList.remove("drag"); const done = dx > max() * 0.85; set(done ? max() : 0); if (done) { listen(); setTimeout(() => set(0), 700); } fill.style.width = done ? "100%" : "0"; setTimeout(() => fill.style.width = "0", 700); dx = 0; };
-  k.addEventListener("pointerup", end); k.addEventListener("pointercancel", end);
-  k.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); listen(); } });
+let barsRaf = 0;
+function mountVoice() {
+  const bars = [...document.querySelectorAll("#bars i")]; if (!bars.length) return;
+  cancelAnimationFrame(barsRaf);
+  const tick = t => {
+    if (!bars[0].isConnected) return;
+    const lvl = orb ? orb.level : 0, st = orb ? orb.state : "idle";
+    bars.forEach((b, i) => { const base = st === "idle" ? 0.12 : 0.25; const v = base + lvl * 1.6 * Math.abs(Math.sin(t / 180 + i * .6)) + (st === "listening" ? .25 * Math.abs(Math.sin(t / 120 + i)) : 0) + .06 * Math.sin(t / 600 + i * .9);
+      b.style.setProperty("--h", Math.max(4, Math.min(56, v * 56)) + "px"); });
+    barsRaf = requestAnimationFrame(tick);
+  };
+  barsRaf = requestAnimationFrame(tick);
 }
+function movePill() {}
 function miniDial(left, size = 12) {
   const r = 44, len = 2 * Math.PI * r, f = size ? Math.max(0, Math.min(1, left / size)) : 0, low = left <= 2;
-  let t = ""; for (let n = 0; n < 12; n++) { const a = n / 12 * 2 * Math.PI - Math.PI / 2; t += `<line x1="${50 + 47 * Math.cos(a)}" y1="${50 + 47 * Math.sin(a)}" x2="${50 + 50 * Math.cos(a)}" y2="${50 + 50 * Math.sin(a)}" stroke="rgba(241,231,216,.3)" stroke-width=".8"/>`; }
-  return `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="${r}" fill="none" stroke="rgba(241,231,216,.1)" stroke-width="2"/><circle cx="50" cy="50" r="${r}" fill="none" stroke="${low ? "var(--signal)" : "url(#bz)"}" stroke-width="2.4" stroke-linecap="round" transform="rotate(-90 50 50)" stroke-dasharray="${len * f} ${len}"/>${t}</svg>`;
+  let t = ""; for (let n = 0; n < 12; n++) { const a = n / 12 * 2 * Math.PI - Math.PI / 2; t += `<line x1="${50 + 47 * Math.cos(a)}" y1="${50 + 47 * Math.sin(a)}" x2="${50 + 50 * Math.cos(a)}" y2="${50 + 50 * Math.sin(a)}" stroke="rgba(13,27,42,.25)" stroke-width=".8"/>`; }
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="${r}" fill="none" stroke="rgba(13,27,42,.08)" stroke-width="2"/><circle cx="50" cy="50" r="${r}" fill="none" stroke="${low ? "var(--signal)" : "url(#bz)"}" stroke-width="2.4" stroke-linecap="round" transform="rotate(-90 50 50)" stroke-dasharray="${len * f} ${len}"/>${t}</svg>`;
 }
-const GOLD_DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="bz" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4dfb4"/><stop offset="1" stop-color="#9a6c30"/></linearGradient></defs></svg>`;
+const GOLD_DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="bz" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#12a9d8"/><stop offset="1" stop-color="#0b6fd6"/></linearGradient></defs></svg>`;
 function bookingsView() {
   const by = {};
   for (const b of S.data.bookings.filter(b => b.status === "booked")) (by[dayKey(b.starts_at)] ||= []).push(b);
@@ -242,14 +278,14 @@ function loginView() {
   const pw = `<form class="form" data-form="pw"><input type="email" id="p-mail" placeholder="thomas@zweet.club" required autocomplete="username"><input type="password" id="p-pw" placeholder="Wachtwoord" required autocomplete="current-password"><button class="btn primary" ${S.busy ? "disabled" : ""}>Inloggen</button></form>`;
   const body = S.login.step === "pw" ? pw : S.login.step === "mail" ? mail : code;
   const sw = S.login.step === "pw" ? '<a href="#" data-a="lmail">Inloggen met een link per mail</a>' : '<a href="#" data-a="lpw">Inloggen met wachtwoord</a>';
-  return `<main class="login"><section class="panel hero-p"><div class="hi"><small>Je persoonlijke assistent</small><h1>Jarvis</h1></div><div class="dial">${bezel(0)}<canvas id="orb"></canvas></div></section>
-    <div class="lform">${body}<p class="note">${sw} · <a href="?voorbeeld">Voorbeeld</a> · <a href="privacy.html">Privacy</a></p></div></main>`;
+  return `<main class="login"><section class="panel core"><div class="ph" style="width:100%"><h2>Toegang</h2><small>JARVIS OS</small></div><div class="reactor" style="width:min(70vw,260px)">${rings()}<canvas id="orb"></canvas></div>
+    <div class="lform" style="width:100%;margin-top:10px">${body}<p class="note">${sw} · <a href="?voorbeeld">Voorbeeld</a> · <a href="privacy.html">Privacy</a></p></div></section></main>`;
 }
 /* ---------- de stem ---------- */
 let orb, audioCtx, rec;
 function mountOrb() {
   const c = $("#orb"); if (!c) return;
-  c.dataset.x = 0.5; c.dataset.y = 0.5; c.dataset.r = 0.36;
+  c.dataset.x = 0.5; c.dataset.y = 0.5; c.dataset.r = 0.38; c.dataset.theme = "light";
   orb = new JarvisOrb(c);
   $("#dial")?.addEventListener("click", listen); $("#mic")?.addEventListener("click", listen);
   $("#ask")?.addEventListener("submit", e => { e.preventDefault(); const q = $("#q").value.trim(); if (q) { $("#q").value = ""; ask(q); } });
@@ -356,7 +392,7 @@ document.addEventListener("submit", async e => {
   }
 });
 window.addEventListener("hashchange", () => { S.view = location.hash.slice(1) || "vandaag"; S.open = null; render(); scrollTo(0, 0); });
-window.addEventListener("resize", () => movePill());
+
 setInterval(() => { const c = $("#clock"); if (c) c.textContent = hm(new Date()); }, 20000);
 
 /* ---------- start ---------- */
