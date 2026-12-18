@@ -2,7 +2,7 @@
 @font-face{font-family:"Oxanium";src:url(fonts/oxanium-latin-wght-normal.woff2) format("woff2");font-weight:200 800;font-display:swap}
 @font-face{font-family:"Sora";src:url(fonts/sora-latin-wght-normal.woff2) format("woff2");font-weight:100 800;font-display:swap}
 :root{
-  --bg:#cfdbe0; --bg-2:#dfe6ea; --panel:rgba(238,244,246,.58); --panel-2:rgba(240,246,247,.8);
+  --bg:#cfdbe0; --bg-2:#dfe6ea; --panel:rgba(236,243,245,.5); --panel-2:rgba(240,246,247,.8);
   --ink:#12293a; --muted:#4f6676; --faint:#8aa0ac;
   --blue:#0a7482; --cyan:#3fbfc4; --violet:#7067cf; --blue-soft:rgba(10,116,130,.12); --blue-line:rgba(10,116,130,.35);
   --red:#e0424b; --green:#169c6b; --amber:#d98a12;
@@ -16,9 +16,8 @@
 html{background:#cfdbe0}
 html,body{margin:0}
 body{font-family:var(--font);font-size:14.5px;line-height:1.5;color:var(--ink);-webkit-font-smoothing:antialiased;min-height:100vh;padding-bottom:calc(100px + env(safe-area-inset-bottom))}
-body::after{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;background:#cfdbe0 url(img/bg-wide.jpg) center bottom/cover no-repeat}
-@media (orientation:portrait) and (max-width:900px){body::after{background-image:url(img/bg-tall.jpg)}}
-body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.35;
+body::after{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;background:radial-gradient(45% 40% at 12% 8%,rgba(63,191,196,.35),transparent 70%),radial-gradient(40% 45% at 92% 20%,rgba(112,103,207,.28),transparent 70%),radial-gradient(55% 45% at 70% 100%,rgba(228,196,160,.35),transparent 70%),linear-gradient(160deg,#cddde2 0%,#d4d6e6 55%,#e2d9cf 100%)}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.55;
   background-image:linear-gradient(rgba(18,41,58,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(18,41,58,.05) 1px,transparent 1px);background-size:28px 28px;
   -webkit-mask-image:radial-gradient(80% 70% at 50% 30%,#000,transparent);mask-image:radial-gradient(80% 70% at 50% 30%,#000,transparent)}
 h1,h2,h3,p{margin:0}
