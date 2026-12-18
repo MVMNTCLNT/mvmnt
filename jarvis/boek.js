@@ -23,25 +23,29 @@ async function load() {
   const { data, error } = await sb.rpc("j_portal", { token });
   P = error ? null : data;
 }
+function dial(left) {
+  const r = 44, len = 2 * Math.PI * r, f = Math.max(0, Math.min(1, left / 12)), low = left <= 2;
+  let t = ""; for (let n = 0; n < 12; n++) { const a = n / 12 * 2 * Math.PI - Math.PI / 2; t += `<line x1="${50 + 47 * Math.cos(a)}" y1="${50 + 47 * Math.sin(a)}" x2="${50 + 50 * Math.cos(a)}" y2="${50 + 50 * Math.sin(a)}" stroke="rgba(241,231,216,.3)" stroke-width=".8"/>`; }
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="bz" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4dfb4"/><stop offset="1" stop-color="#9a6c30"/></linearGradient></defs><circle cx="50" cy="50" r="${r}" fill="none" stroke="rgba(241,231,216,.1)" stroke-width="2"/><circle cx="50" cy="50" r="${r}" fill="none" stroke="${low ? "var(--signal)" : "url(#bz)"}" stroke-width="2.4" stroke-linecap="round" transform="rotate(-90 50 50)" stroke-dasharray="${len * f} ${len}"/>${t}</svg>`;
+}
 function render() {
   const app = $("#app");
-  if (!P) { app.innerHTML = '<div class="head"><h1>Link niet geldig</h1></div><p class="note">Deze link werkt niet (meer). Vraag Thomas om een nieuwe.</p>'; return; }
-  const list = P.bookings.length ? P.bookings.map(b => `<div class="row"><div class="main"><span class="t cap">${esc(fmt(b.starts_at, { weekday: "long", day: "numeric", month: "long" }))}</span><span class="s">${hm(b.starts_at)} · ${LOC[P.location]}</span></div>
-      ${b.can_move ? `<button class="btn small primary" data-move="${b.id}">Verplaatsen</button>` : '<span class="badge">vast</span>'}</div>`).join("")
-    : '<p class="empty">Je hebt momenteel geen geplande sessies.</p>';
-  const late = P.bookings.some(b => !b.can_move) ? `<p class="note">${esc(P.late_message)}</p>` : "";
+  if (!P) { app.innerHTML = '<section class="panel"><h1>Deze link werkt niet</h1><p class="note" style="margin-top:10px">Vraag Thomas om een nieuwe link.</p></section>'; return; }
+  const list = P.bookings.length ? `<div class="timeline">${P.bookings.map(b => `<div class="tl"><time>${hm(b.starts_at)}</time><div><b class="cap">${esc(fmt(b.starts_at, { weekday: "long", day: "numeric", month: "long" }))}</b><small>${LOC[P.location]}</small></div>
+      ${b.can_move ? `<button class="btn small" data-move="${b.id}">Verplaatsen</button>` : '<span class="badge">Vast</span>'}</div>`).join("")}</div>`
+    : '<p class="empty-line">Je hebt nu geen sessies gepland.</p>';
+  const late = P.bookings.some(b => !b.can_move) ? `<p class="note" style="margin-top:12px">${esc(P.late_message)}</p>` : "";
   let picker = "";
   if (moving) {
     const by = {};
     for (const f of P.free) (by[fmt(f.starts_at, { weekday: "long", day: "numeric", month: "long" })] ||= []).push(f);
-    picker = `<section id="pick"><div class="sec"><h2>Kies een nieuw moment</h2></div><div class="plan" style="padding:14px;gap:10px">${Object.keys(by).length ? Object.entries(by).map(([d, fs]) => `<small class="cap" style="color:var(--muted)">${esc(d)}</small><div class="slots-grid">${fs.map(f => `<button class="pick" data-pick="${f.starts_at}" aria-pressed="${pick === f.starts_at}">${hm(f.starts_at)}</button>`).join("")}</div>`).join("") : '<p class="note">Er zijn nu geen vrije momenten. Stuur Thomas een bericht.</p>'}
-      <div class="actions" style="margin-top:8px"><button class="btn primary" data-confirm ${pick ? "" : "disabled"}>Bevestigen</button><button class="btn" data-close>Annuleren</button></div></div></section>`;
+    picker = `<section class="panel" id="pick"><h2>Kies een nieuw moment</h2>${Object.keys(by).length ? Object.entries(by).map(([d, fs]) => `<div class="daygroup"><h3 class="cap">${esc(d)}</h3><div class="slots-grid">${fs.map(f => `<button class="pick" data-pick="${f.starts_at}" aria-pressed="${pick === f.starts_at}">${hm(f.starts_at)}</button>`).join("")}</div></div>`).join("") : '<p class="empty-line">Er zijn nu geen vrije momenten. Stuur Thomas een bericht.</p>'}
+      <div class="actions" style="margin-top:18px"><button class="btn primary" data-confirm ${pick ? "" : "disabled"}>Verplaatsen bevestigen</button><button class="btn" data-close>Annuleren</button></div></section>`;
   }
-  app.innerHTML = `<section class="hero" style="min-height:200px"><p>Je sessies met Thomas</p><h1>Hoi ${esc(P.name)}</h1></section>
-    ${PREVIEW ? '<p class="banner">Voorbeeld van wat een klant ziet.</p>' : ""}
-    <section><div class="sec"><h2>Je sessies</h2></div><div class="list">${list}</div>${late}
-      <p class="note">Verplaatsen kan zelf tot ${P.min_notice_hours} uur op voorhand. Thomas krijgt automatisch een melding.</p></section>
-    ${P.credits_left != null ? `<section><div class="sec"><h2>Je beurtenkaart</h2></div><div class="kpis"><div class="stat"><small>Beurten over</small><div class="v">${P.credits_left}</div><small>van je kaart</small></div></div></section>` : ""}
+  const credit = P.credits_left != null ? `<span class="mini" style="width:96px;height:96px">${dial(P.credits_left)}<b>${P.credits_left}</b></span>` : "";
+  app.innerHTML = `<section class="panel hero-p" style="display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:0"><div class="hi"><small>Je sessies met Thomas</small><h1>Hoi ${esc(P.name)}</h1>${P.credits_left != null ? `<p class="note" style="margin-top:8px">${P.credits_left} ${P.credits_left === 1 ? "beurt" : "beurten"} over op je kaart</p>` : ""}</div>${credit}</section>
+    ${PREVIEW ? '<p class="banner">Voorbeeld van wat een klant ziet</p>' : ""}
+    <section class="panel"><h2>Je sessies</h2>${list}${late}<p class="note" style="margin-top:14px">Verplaatsen kan zelf tot ${P.min_notice_hours} uur vooraf. Thomas krijgt dan automatisch een melding.</p></section>
     ${picker}<p class="note" style="text-align:center"><a href="privacy.html">Privacybeleid</a></p>`;
 }
 document.addEventListener("click", async e => {

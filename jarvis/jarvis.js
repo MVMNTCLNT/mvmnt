@@ -177,55 +177,64 @@ function mountSlide() {
   k.addEventListener("pointerup", end); k.addEventListener("pointercancel", end);
   k.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); listen(); } });
 }
+function miniDial(left, size = 12) {
+  const r = 44, len = 2 * Math.PI * r, f = size ? Math.max(0, Math.min(1, left / size)) : 0, low = left <= 2;
+  let t = ""; for (let n = 0; n < 12; n++) { const a = n / 12 * 2 * Math.PI - Math.PI / 2; t += `<line x1="${50 + 47 * Math.cos(a)}" y1="${50 + 47 * Math.sin(a)}" x2="${50 + 50 * Math.cos(a)}" y2="${50 + 50 * Math.sin(a)}" stroke="rgba(241,231,216,.3)" stroke-width=".8"/>`; }
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="${r}" fill="none" stroke="rgba(241,231,216,.1)" stroke-width="2"/><circle cx="50" cy="50" r="${r}" fill="none" stroke="${low ? "var(--signal)" : "url(#bz)"}" stroke-width="2.4" stroke-linecap="round" transform="rotate(-90 50 50)" stroke-dasharray="${len * f} ${len}"/>${t}</svg>`;
+}
+const GOLD_DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="bz" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4dfb4"/><stop offset="1" stop-color="#9a6c30"/></linearGradient></defs></svg>`;
 function bookingsView() {
   const by = {};
   for (const b of S.data.bookings.filter(b => b.status === "booked")) (by[dayKey(b.starts_at)] ||= []).push(b);
   const keys = Object.keys(by).sort((a, b) => new Date(by[a][0].starts_at) - new Date(by[b][0].starts_at));
-  const days = keys.length ? keys.map(k => `<div class="day ${k === dayKey(new Date()) ? "today" : ""}"><div class="day-name cap">${esc(fmt(by[k][0].starts_at, { weekday: "long" }))}<br><b>${esc(fmt(by[k][0].starts_at, { day: "numeric", month: "short" }))}</b></div><div class="day-events">${by[k].map(b => `<div class="ev"><time>${hm(b.starts_at)}</time><div class="main"><strong>${esc(clientOf(b.client_id).name)}</strong><span class="s loc-${b.location}">${LOC[b.location]}</span></div>${PREVIEW ? "" : `<button class="btn small" data-a="cancel" data-v="${b.id}">Annuleer</button>`}</div>`).join("")}</div></div>`).join("")
-    : '<p class="note">Nog geen boekingen in de komende drie weken.</p>';
+  const list = keys.length ? keys.map(k => `<div class="daygroup"><h3 class="cap">${esc(fmt(by[k][0].starts_at, { weekday: "long" }))}<span>${esc(fmt(by[k][0].starts_at, { day: "numeric", month: "long" }))}</span></h3><div class="timeline">${by[k].map(b => `<div class="tl ${new Date(b.ends_at) < Date.now() ? "past" : ""}"><time>${hm(b.starts_at)}</time><div><b>${esc(clientOf(b.client_id).name)}</b><small>${hm(b.starts_at)} tot ${hm(b.ends_at)}${b.recurring ? ", wekelijks" : ""}</small></div>${PREVIEW ? `<span class="where ${b.location}">${LOC[b.location]}</span>` : `<button class="xbtn" data-a="cancel" data-v="${b.id}" aria-label="Annuleer ${esc(clientOf(b.client_id).name)}">${I.x}</button>`}</div>`).join("")}</div></div>`).join("")
+    : '<p class="empty-line">Nog geen sessies in de komende drie weken. Plan er een in met het formulier.</p>';
   const opts = S.data.clients.filter(c => c.active !== false).map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
   const add = opts ? `<form class="form" data-form="booking"><label class="field">Klant<select name="client">${opts}</select></label>
     <div class="two"><label class="field">Datum<input type="date" name="date" required></label><label class="field">Uur<input type="time" name="time" step="900" required></label></div>
-    <label class="field" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="weekly"> Wekelijks, 8 weken</label>
-    <div class="actions"><button class="btn primary" ${PREVIEW ? "disabled" : ""}>Inplannen</button></div></form>` : '<p class="note">Voeg eerst een klant toe.</p>';
-  const av = S.data.avail.map(a => `<div class="row"><div class="main"><span class="t cap">${esc(DAYS[a.weekday])} ${esc(String(a.start_time).slice(0, 5))}–${esc(String(a.end_time).slice(0, 5))}</span><span class="s loc-${a.location}">${LOC[a.location]}</span></div>${PREVIEW ? "" : `<button class="btn small danger" data-a="delavail" data-v="${a.id}">Wis</button>`}</div>`).join("");
-  const avForm = `<form class="form" data-form="avail"><div class="two"><label class="field">Locatie<select name="location"><option value="home">Aan huis</option><option value="zweetclub">Zweetclub</option><option value="venice">Venice Beach</option></select></label>
+    <label class="check"><input type="checkbox" name="weekly"> Elke week, 8 weken lang</label>
+    <div class="actions"><button class="btn primary" ${PREVIEW ? "disabled" : ""}>Sessie inplannen</button></div></form>` : '<p class="empty-line">Voeg eerst een klant toe.</p>';
+  const toMin = t => { const [h, m] = String(t).split(":").map(Number); return h * 60 + m; }, lo = 7 * 60, hi = 21 * 60;
+  const cols = [1, 2, 3, 4, 5, 6, 7].map(d => `<div class="col">${S.data.avail.filter(a => a.weekday === d).map(a => `<i class="blk ${a.location}" style="top:${(toMin(a.start_time) - lo) / (hi - lo) * 100}%;height:${(toMin(a.end_time) - toMin(a.start_time)) / (hi - lo) * 100}%"></i>`).join("")}<span>${DAYS[d].slice(0, 2)}</span></div>`).join("");
+  const av = S.data.avail.map(a => `<p><b class="cap">${esc(DAYS[a.weekday])}</b> ${esc(String(a.start_time).slice(0, 5))} tot ${esc(String(a.end_time).slice(0, 5))}<span class="where ${a.location}">${LOC[a.location]}</span>${PREVIEW ? "" : `<button class="xbtn" data-a="delavail" data-v="${a.id}" aria-label="Verwijder blok">${I.x}</button>`}</p>`).join("");
+  const avForm = `<form class="form" data-form="avail" style="margin-top:16px"><div class="two"><label class="field">Locatie<select name="location"><option value="home">Aan huis</option><option value="zweetclub">Zweetclub</option><option value="venice">Venice Beach</option></select></label>
     <label class="field">Dag<select name="weekday">${DAYS.slice(1).map((d, i) => `<option value="${i + 1}">${d}</option>`).join("")}</select></label></div>
     <div class="two"><label class="field">Van<input type="time" name="start" value="09:00" step="900"></label><label class="field">Tot<input type="time" name="end" value="12:00" step="900"></label></div>
     <div class="actions"><button class="btn" ${PREVIEW ? "disabled" : ""}>Blok toevoegen</button></div></form>`;
-  return `<div class="head"><h1>Boekingen</h1></div><div class="cols"><div><section><div class="sec"><h2>Komende drie weken</h2></div>${days}</section></div>
-    <div><section><div class="sec"><h2>Nieuwe afspraak</h2></div><div class="plan" style="padding:16px">${add}</div></section>
-    <section><div class="sec"><h2>Open blokken</h2><small>waar klanten naar kunnen verplaatsen</small></div><div class="list">${av || '<p class="empty">Nog geen blokken.</p>'}</div><div class="plan" style="padding:16px">${avForm}</div>
-    <p class="note">Verplaatsen kan tot ${S.data.settings.min_notice_hours || 24} uur op voorhand. Rond huisbezoeken houdt Jarvis 30 minuten reistijd vrij.</p></section></div></div>`;
+  return `<div class="head"><h1>Boekingen</h1><p>Komende drie weken</p></div><div class="grid2"><section class="panel">${list}</section>
+    <div class="side"><section class="panel"><h2>Nieuwe sessie</h2>${add}</section>
+    <section class="panel"><h2>Open blokken</h2><p class="sub">Hierheen kunnen klanten zelf verplaatsen, tot ${S.data.settings.min_notice_hours || 24} uur vooraf. Rond huisbezoeken blijft 30 minuten reistijd vrij.</p>
+      <div class="weekbar" aria-label="Open blokken per weekdag, van 7 tot 21 uur">${cols}</div><div class="blocks">${av}</div>${avForm}</section></div></div>`;
 }
 function portalUrl(c) { return new URL(`boek.html?t=${c.link_token}`, location.href).href; }
 function clientsView() {
-  const cards = S.data.clients.map(c => `<button class="card client" data-a="open" data-v="${c.id}"><span class="mono">${esc((c.name || "?").trim().charAt(0).toUpperCase())}</span><span class="label"><b>${esc(c.name)}</b><small>${LOC[c.location]}${c.billing === "card12" ? " · " + (S.data.credits[c.id] ?? 0) + " beurten" : c.billing === "monthly" ? " · per maand" : ""}</small></span></button>`).join("");
+  const people = S.data.clients.map(c => { const left = S.data.credits[c.id] ?? 0;
+    return `<button class="person" data-a="open" data-v="${c.id}"><span class="mini">${c.billing === "card12" ? miniDial(left) : miniDial(0)}<b>${c.billing === "card12" ? left : esc((c.name || "?").trim().charAt(0).toUpperCase())}</b></span><strong>${esc(c.name)}</strong><small>${LOC[c.location]}${c.billing === "card12" ? ", beurten over" : c.billing === "monthly" ? ", per maand" : ""}</small></button>`; }).join("");
   const form = `<form class="form" data-form="client"><label class="field">Naam<input type="text" name="name" required></label>
     <div class="two"><label class="field">Locatie<select name="location"><option value="home">Aan huis</option><option value="zweetclub">Zweetclub</option><option value="venice">Venice Beach</option></select></label>
     <label class="field">Betaling<select name="billing"><option value="card12">Kaart van 12</option><option value="monthly">Per maand</option><option value="none">Via de gym</option></select></label></div>
     <label class="field">Adres voor huisbezoeken<input type="text" name="address"></label><label class="field">E-mail<input type="email" name="email"></label>
     <div class="actions"><button class="btn primary" ${PREVIEW ? "disabled" : ""}>Klant toevoegen</button></div></form>`;
-  return `<div class="head"><h1>Klanten</h1></div><section><div class="sec"><h2>Je klanten</h2><small>${S.data.clients.length}</small></div>
-    <div class="strip">${cards}<button class="card client add" data-a="newclient">${I.plus}</button></div></section>
-    <section id="newclient"><div class="sec"><h2>Nieuwe klant</h2></div><div class="plan" style="padding:16px">${form}</div></section>`;
+  return `${GOLD_DEFS}<div class="head"><h1>Klanten</h1><p>${S.data.clients.length} ${S.data.clients.length === 1 ? "klant" : "klanten"}</p></div>
+    <div class="grid2"><section class="panel"><div class="people">${people}<button class="person add" data-a="newclient">${I.plus}<small>Nieuwe klant</small></button></div></section>
+    <section class="panel" id="newclient"><h2>Nieuwe klant</h2>${form}</section></div>`;
 }
 function drawer() {
   if (!S.open) return "";
-  const c = clientOf(S.open);
+  const c = clientOf(S.open), left = S.data.credits[c.id] ?? 0;
   const up = S.data.bookings.filter(b => b.client_id === c.id && b.status === "booked" && new Date(b.starts_at) > Date.now());
-  return `<div class="scrim" data-a="close"></div><aside class="drawer" aria-label="${esc(c.name)}"><div class="drawer-top"><span></span><button class="round" data-a="close" aria-label="Sluiten">${I.x}</button></div>
-    <div class="drawer-body"><section class="hero"><h1>${esc(c.name)}</h1><p>${LOC[c.location]}${c.address ? " · " + esc(c.address) : ""}</p></section>
-    ${c.billing === "card12" ? `<dl><div><dt>Beurten over</dt><dd style="font-size:28px">${S.data.credits[c.id] ?? 0}</dd></div></dl>` : ""}
-    <section><div class="sec"><h2>Komende sessies</h2></div><div class="list">${up.length ? up.map(b => `<div class="row"><div class="main"><span class="t cap">${esc(fmt(b.starts_at, { weekday: "long", day: "numeric", month: "long" }))}</span><span class="s">${hm(b.starts_at)}</span></div></div>`).join("") : '<p class="empty">Geen geplande sessies.</p>'}</div></section>
-    ${PREVIEW ? "" : `<section><div class="sec"><h2>Persoonlijke link</h2></div><p class="copy">${esc(portalUrl(c))}</p><div class="actions"><button class="btn primary" data-a="copylink" data-v="${c.id}">Kopieer link</button>${c.billing === "card12" ? `<button class="btn" data-a="pack" data-v="${c.id}">Nieuwe kaart van 12</button>` : ""}</div></section>`}</div></aside>`;
+  return `<div class="scrim" data-a="close"></div><aside class="drawer" aria-label="${esc(c.name)}">${GOLD_DEFS}<div class="drawer-top"><button class="round" data-a="close" aria-label="Sluiten">${I.x}</button></div>
+    <div class="drawer-body"><div class="who"><span class="mini">${miniDial(c.billing === "card12" ? left : 0)}<b>${c.billing === "card12" ? left : esc(c.name.charAt(0))}</b></span><div><h1>${esc(c.name)}</h1><p class="note">${LOC[c.location]}${c.address ? ", " + esc(c.address) : ""}</p></div></div>
+    <div class="facts"><div><small>Betaling</small><b>${c.billing === "card12" ? "Kaart 12" : c.billing === "monthly" ? "Per maand" : "Via gym"}</b></div><div><small>Komende sessies</small><b>${up.length}</b></div></div>
+    <section><h2 style="margin-bottom:6px">Komende sessies</h2>${up.length ? `<div class="timeline">${up.map(b => `<div class="tl"><time>${hm(b.starts_at)}</time><div><b class="cap">${esc(fmt(b.starts_at, { weekday: "long", day: "numeric", month: "long" }))}</b></div><span></span></div>`).join("")}</div>` : '<p class="empty-line">Geen geplande sessies.</p>'}</section>
+    ${PREVIEW ? "" : `<section style="display:flex;flex-direction:column;gap:10px"><h2>Persoonlijke link</h2><p class="linkbox">${esc(portalUrl(c))}</p><div class="actions"><button class="btn primary" data-a="copylink" data-v="${c.id}">Kopieer link</button>${c.billing === "card12" ? `<button class="btn" data-a="pack" data-v="${c.id}">Kaart van 12 toevoegen</button>` : ""}</div></section>`}</div></aside>`;
 }
 function moreView() {
-  const st = (t, s, b) => `<div class="row"><div class="main"><span class="t">${t}</span><span class="s">${s}</span></div><span class="badge">${b}</span></div>`;
-  return `<div class="head"><h1>Meer</h1></div><div class="cols"><div><section><div class="sec"><h2>Koppelingen</h2></div><div class="list">
-    ${st("Stem en brein", "Claude en ElevenLabs via Supabase", S.voiceOk === true ? "actief" : "sleutels nodig")}${st("Google Agenda en Clubplanner", "Volgende stap", "gepland")}${st("Whoop en Garmin", "Volgende stap", "gepland")}</div></section></div>
-    <div>${PREVIEW ? "" : `<section><div class="sec"><h2>Wachtwoord</h2></div><div class="plan" style="padding:16px"><form class="form" data-form="setpw"><input type="text" autocomplete="username" value="${esc(S.me?.email || "")}" hidden><label class="field">Nieuw wachtwoord<input type="password" name="pw" autocomplete="new-password" minlength="10" required></label><div class="actions"><button class="btn primary">Instellen</button></div></form><p class="note" style="padding:8px 0 0">Daarmee log je in de app op je beginscherm in zonder mail.</p></div></section>`}
-    <section><div class="actions"><a class="btn" href="privacy.html">Privacybeleid</a>${PREVIEW ? "" : '<button class="btn danger" data-a="logout">Afmelden</button>'}</div></section></div></div>`;
+  const st = (t, s, b, on) => `<p><span><b>${t}</b><small>${s}</small></span><span class="badge ${on ? "on" : ""}">${b}</span></p>`;
+  return `<div class="head"><h1>Instellingen</h1></div><div class="grid2"><section class="panel"><h2>Koppelingen</h2><div class="status">
+    ${st("Stem en brein", "Claude en ElevenLabs via Supabase", S.voiceOk === true ? "Actief" : "Sleutels nodig", S.voiceOk === true)}${st("Google Agenda en Clubplanner", "Je afspraken in de tijdlijn", "Volgende stap")}${st("Whoop", "Herstel en slaap in de wijzerplaat", "Volgende stap")}${st("Garmin", "Je loopjes, fase 2", "Gepland")}</div></section>
+    <div class="side">${PREVIEW ? "" : `<section class="panel"><h2>Wachtwoord</h2><form class="form" data-form="setpw"><input type="text" autocomplete="username" value="${esc(S.me?.email || "")}" hidden><label class="field">Nieuw wachtwoord, minstens 10 tekens<input type="password" name="pw" autocomplete="new-password" minlength="10" required></label><div class="actions"><button class="btn primary">Wachtwoord instellen</button></div></form><p class="note" style="margin-top:12px">Daarmee log je in de app op je beginscherm in zonder mail.</p></section>`}
+    <section class="panel"><div class="actions"><a class="btn" href="privacy.html">Privacybeleid</a><a class="btn" href="../">Open MVMNT</a>${PREVIEW ? "" : '<button class="btn danger" data-a="logout">Afmelden</button>'}</div></section></div></div>`;
 }
 function loginView() {
   const mail = `<form class="form" data-form="mail"><input type="email" id="l-mail" placeholder="thomas@zweet.club" required autocomplete="email"><button class="btn primary" ${S.busy ? "disabled" : ""}>Stuur me een link</button></form>`;
