@@ -84,7 +84,7 @@ function render() {
   if (!S.data) { app.innerHTML = `<main><p class="note">Even laden…</p></main>`; return; }
   const v = { vandaag: today, boekingen: bookingsView, klanten: clientsView, meer: moreView }[S.view] || today;
   app.innerHTML = header() + `<main>${PREVIEW ? '<p class="banner">Voorbeeld met verzonnen gegevens. Log in voor je echte dag.</p>' : ""}${v()}</main>${drawer()}`;
-  movePill(); mountOrb(); glow();
+  movePill(); mountOrb(); mountSlide(); glow();
 }
 function header() {
   const t = (k, icon, l) => `<a href="#${k}" data-tab="${k}" ${S.view === k ? 'aria-current="page"' : ""}>${icon}<span>${l}</span></a>`;
@@ -99,7 +99,7 @@ function movePill() {
   pill.style.transform = `translate(${on.offsetLeft}px, ${on.offsetTop}px)`;
 }
 function glow() {
-  document.querySelectorAll(".stat,.tool,.card,.tile,.feature").forEach(el => el.addEventListener("pointermove", e => {
+  document.querySelectorAll(".stat,.tool,.card,.tile,.feature,.glassc").forEach(el => el.addEventListener("pointermove", e => {
     const r = el.getBoundingClientRect(); el.style.setProperty("--mx", e.clientX - r.left + "px"); el.style.setProperty("--my", e.clientY - r.top + "px");
   }));
 }
@@ -121,33 +121,60 @@ function slotRow(x, up) {
   const map = x.loc === "home" && x.client?.address ? `<a class="btn small" href="https://maps.apple.com/?daddr=${encodeURIComponent(x.client.address)}" target="_blank" rel="noopener">Route</a>` : "";
   return `<div class="slot ${up ? "up" : ""} ${new Date(x.e) < Date.now() ? "done" : ""}"><time>${hm(x.t)}</time><div class="main"><span class="t">${esc(x.title)}</span><span class="s">${hm(x.t)}–${hm(x.e)} · ${where}</span></div>${map}</div>`;
 }
+function gauge(lbl, big, small, frac, low, target) {
+  const cx = 75, cy = 72, r = 58, a0 = 135, sweep = 270, pt = a => [cx + r * Math.cos(a * Math.PI / 180), cy + r * Math.sin(a * Math.PI / 180)];
+  const arc = (from, to) => { const [x1, y1] = pt(from), [x2, y2] = pt(to); return `M${x1.toFixed(1)} ${y1.toFixed(1)}A${r} ${r} 0 ${to - from > 180 ? 1 : 0} 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`; };
+  const f = Math.max(0.001, Math.min(1, frac || 0)), col = low ? "var(--warn)" : "url(#gold)";
+  return `<button class="gauge" ${target ? `data-a="go" data-v="${target}"` : ""}><svg viewBox="0 0 150 132" aria-hidden="true"><defs><linearGradient id="gold" x1="0" x2="1"><stop offset="0" stop-color="#8a6232"/><stop offset="1" stop-color="#f2dcb3"/></linearGradient></defs>
+    <path d="${arc(a0, a0 + sweep)}" fill="none" stroke="rgba(247,237,221,.14)" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="${arc(a0, a0 + sweep * f)}" fill="none" stroke="${col}" stroke-width="2.6" stroke-linecap="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"><animate attributeName="stroke-dashoffset" from="1" to="0" dur="1.2s" fill="freeze" calcMode="spline" keySplines=".2 .8 .3 1" keyTimes="0;1"/></path></svg>
+    <span class="in"><span class="small ${low ? "low" : ""}">${esc(small)}</span><span class="big">${esc(big)}</span><span class="lbl">${esc(lbl)}</span></span></button>`;
+}
 function today() {
   const k = S.day || dayKey(new Date()), items = todayItems(k), now = Date.now();
-  const todayList = todayItems();
-  const next = todayList.find(x => new Date(x.e) > now) || null;
+  const todayList = todayItems(), left = todayList.filter(x => new Date(x.e) > now);
+  const next = left[0] || null;
   const upIdx = k === dayKey(new Date()) ? items.findIndex(x => new Date(x.e) > now) : -1;
   const h = S.data.health;
-  const nextCard = next ? `<div class="next"><small>Volgende · ${hm(next.t)}</small><strong>${esc(next.title)}</strong><span class="note">${next.loc ? LOC[next.loc] : esc(next.src || "")}${next.client?.address ? " · " + esc(next.client.address) : ""}</span></div>`
-    : `<div class="next"><small>Vandaag</small><strong>Geen afspraken meer</strong><span class="note">Tijd voor je eigen training of rust.</span></div>`;
-  const hero = `<section class="cover home jarvis"><canvas id="orb" aria-label="Jarvis"></canvas>
-    <div class="hi"><small>${esc(fmt(new Date(), { weekday: "long", day: "numeric", month: "long" }))}</small><h1>${greet()}, Thomas</h1></div>
-    <div class="bottom">${nextCard}<p class="say dim" id="say">Tik op de bol en vraag iets aan Jarvis.</p>
-      <form class="ask" id="ask"><input type="text" id="q" placeholder="Typ een vraag…" autocomplete="off" aria-label="Vraag aan Jarvis"><button type="button" class="mic" id="mic" aria-label="Praten">${I.mic}</button></form></div></section>`;
-  const quick = `<div class="quick"><button data-a="talk"><span>${I.mic}</span>Praat</button><button data-a="go" data-v="boekingen"><span>${I.cal}</span>Afspraak</button><button data-a="go" data-v="klanten"><span>${I.people}</span>Klanten</button><button data-a="go" data-v="meer"><span>${I.more}</span>Meer</button></div>`;
+  const g1 = h ? gauge("Herstel", h.recovery + "%", h.recovery >= 67 ? "Goed" : h.recovery >= 34 ? "Matig" : "Laag", h.recovery / 100, h.recovery < 34)
+               : gauge("Herstel", "–", "Whoop volgt", 0, false);
+  const g2 = h ? gauge("Slaap", h.sleep, "doel 7u", Math.min(1, (parseInt(h.sleep) + (parseInt(h.sleep.split(" ")[1]) || 0) / 60) / 8), parseInt(h.sleep) < 6)
+               : gauge("Vandaag", String(left.length), left.length === 1 ? "afspraak over" : "afspraken over", Math.min(1, left.length / 8), false, "boekingen");
+  const dash = `<section class="dash"><span class="date cap">${esc(fmt(new Date(), { weekday: "long", day: "numeric", month: "long" }))}</span><h1>${greet()}, Thomas</h1><div class="gauges">${g1}${g2}</div></section>`;
+  const stage = `<section class="stage"><canvas id="orb" aria-label="Jarvis, tik om te praten"></canvas><p class="say dim" id="say">Tik op de bol of schuif onderaan om te praten.</p></section>`;
+  const low = S.data.clients.filter(c => c.billing === "card12" && (S.data.credits[c.id] ?? 0) <= 2);
+  const exp = `<svg class="exp" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M9.5 2.5h4v4M13.5 2.5l-5 5M6.5 13.5h-4v-4M2.5 13.5l5-5"/></svg>`;
+  const ticks = n => `<div class="ticks">${Array.from({ length: 15 }, (_, i) => `<i class="${i < n ? "on" : ""}" style="height:${i % 7 === 0 ? 22 : i % 2 ? 12 : 16}px"></i>`).join("")}</div>`;
+  const cardsHtml = [
+    next ? `<button class="glassc" data-a="go" data-v="boekingen">${exp}<b>Volgende</b><small>${hm(next.t)} · ${next.loc ? LOC[next.loc] : esc(next.src || "")}</small><span class="val">${esc(next.title)}</span></button>`
+         : `<button class="glassc" data-a="go" data-v="boekingen">${exp}<b>Volgende</b><small>Niets meer vandaag</small><span class="val">Vrij</span></button>`,
+    `<button class="glassc" data-a="go" data-v="boekingen">${exp}<b>Vandaag</b><small>${todayList.length} afspraken</small>${ticks(Math.round(15 * (todayList.length - left.length) / Math.max(1, todayList.length)))}<small>${todayList.length - left.length} gedaan</small></button>`,
+    `<button class="glassc" data-a="go" data-v="klanten">${exp}<b>Beurten</b><small>${low.length ? "Bijna op" : "Alles in orde"}</small><span class="val">${low.length ? esc(low.map(c => c.name).join(", ")) : "✓"}</span></button>`,
+    `<a class="glassc" href="../">${exp}<b>Training</b><small>${new Date().getDay() === 1 ? "Loopdag" : "Via MVMNT"}</small><span class="btn small">Open MVMNT</span></a>`
+  ].join("");
+  const cards = `<div class="strip cards">${cardsHtml}</div>`;
+  const slide = `<div class="slide" id="slide"><svg viewBox="0 0 420 118" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="tr" x1="0" x2="1"><stop offset="0" stop-color="rgba(214,168,94,.5)"/><stop offset="1" stop-color="rgba(214,168,94,.08)"/></linearGradient></defs><path d="M28 104 Q210 -18 392 104" fill="none" stroke="url(#tr)" stroke-width="16" stroke-linecap="round" opacity=".55"/><path d="M28 104 Q210 -18 392 104" fill="none" stroke="rgba(247,237,221,.12)" stroke-width="1"/></svg>
+    <span class="knob" id="knob" role="slider" aria-label="Schuif om te praten" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">${I.mic}</span><span class="hint">Schuif om te praten</span></div>
+    <form class="ask" id="ask" style="margin:6px auto 0;width:100%"><input type="text" id="q" placeholder="Of typ een vraag…" autocomplete="off" aria-label="Vraag aan Jarvis"><button type="button" class="mic" id="mic" aria-label="Praten">${I.mic}</button></form>`;
   const plan = `<section><div class="sec"><h2>Agenda</h2><small>${items.length ? items.length + " gepland" : ""}</small></div><div class="plan">${week7()}
     ${items.length ? items.map((x, i) => slotRow(x, i === upIdx)).join("") : '<p class="note">Niets gepland op deze dag. Clubplanner en Google verschijnen hier zodra je agenda gekoppeld is.</p>'}</div></section>`;
-  const rec = h ? `<div class="stat"><small>Herstel · Whoop</small><div class="row2"><div class="ring" style="--p:${h.recovery}%"><b>${h.recovery}%</b></div><span class="note">${h.recovery >= 67 ? "Goed hersteld" : h.recovery >= 34 ? "Matig" : "Laag, rustig aan"}</span></div><small>HRV ${h.hrv} ms · rust ${h.rhr}</small></div>`
-    : `<div class="stat off"><small>Herstel</small><div class="v">Whoop koppelen we in de volgende stap</div></div>`;
-  const sleep = h ? `<div class="stat"><small>Slaap</small><div class="v">${esc(h.sleep)}</div><small>Vanavond naar bed om 22:20</small></div>`
-    : `<div class="stat off"><small>Slaap</small><div class="v">Via Whoop, met je bedtijd vanaf fase 2</div></div>`;
-  const low = S.data.clients.filter(c => c.billing === "card12" && (S.data.credits[c.id] ?? 0) <= 2);
-  const cred = `<button class="stat" data-a="go" data-v="klanten"><small>Beurtenkaarten</small><div class="v">${low.length}<span>bijna op</span></div><small>${low.length ? esc(low.map(c => c.name).join(", ")) : "Alles in orde"}</small></button>`;
   const notes = S.data.notes.length ? `<div class="list">${S.data.notes.map(n => `<div class="row"><span class="dot"></span><div class="main"><span class="t">${esc(n.message)}</span><span class="s">${esc(fmt(n.created_at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</span></div></div>`).join("")}</div>${PREVIEW ? "" : '<div class="actions"><button class="btn small" data-a="readall">Alles gelezen</button></div>'}`
     : '<p class="note">Geen nieuwe meldingen.</p>';
-  const tools = `<div class="tools"><a class="tool" href="../"><b>MVMNT</b><small>Je workouts, oefeningen en klanten</small><div class="foot"><span class="go">${I.arrow}</span>${I.run}</div></a>
-    <a class="tool" href="#klanten"><b>Klantlinks</b><small>Persoonlijke boekingspagina per klant</small><div class="foot"><span class="go">${I.arrow}</span>${I.link}</div></a></div>`;
-  return `${hero}${quick}<div class="cols"><div>${plan}<section><div class="sec"><h2>Meldingen</h2></div>${notes}</section></div>
-    <div><section><div class="sec"><h2>Je lichaam</h2></div><div class="kpis">${rec}${sleep}</div></section><section><div class="sec"><h2>Klanten</h2></div><div class="kpis">${cred}</div></section><section><div class="sec"><h2>Snel naar</h2></div>${tools}</section></div></div>`;
+  return `${dash}${stage}${cards}${slide}<div class="cols"><div>${plan}</div><div><section><div class="sec"><h2>Meldingen</h2></div>${notes}</section></div></div>`;
+}
+function mountSlide() {
+  const box = $("#slide"), k = $("#knob"); if (!box || !k) return;
+  const P0 = [28, 104], P1 = [210, -18], P2 = [392, 104];
+  const at = t => { const u = 1 - t; return [u * u * P0[0] + 2 * u * t * P1[0] + t * t * P2[0], u * u * P0[1] + 2 * u * t * P1[1] + t * t * P2[1]]; };
+  const place = t => { const [x, y] = at(t); k.style.left = (x / 420 * 100) + "%"; k.style.top = (y / 118 * 100) + "%"; k.style.setProperty("--rot", (-38 + 76 * t) + "deg"); k.setAttribute("aria-valuenow", Math.round(t * 100)); };
+  place(0);
+  let drag = false, t = 0;
+  const tFrom = e => { const r = box.getBoundingClientRect(); return Math.max(0, Math.min(1, ((e.clientX - r.left) / r.width * 420 - 28) / 364)); };
+  k.addEventListener("pointerdown", e => { drag = true; k.classList.add("drag"); k.setPointerCapture(e.pointerId); });
+  k.addEventListener("pointermove", e => { if (!drag) return; t = tFrom(e); place(t); });
+  const end = () => { if (!drag) return; drag = false; k.classList.remove("drag"); if (t > 0.82) { place(1); setTimeout(() => place(0), 500); listen(); } else place(0); t = 0; };
+  k.addEventListener("pointerup", end); k.addEventListener("pointercancel", end);
+  k.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); listen(); } });
 }
 function bookingsView() {
   const by = {};
@@ -213,7 +240,7 @@ let orb, audioCtx, rec;
 function mountOrb() {
   const c = $("#orb"); if (!c) return;
   const wide = innerWidth > 900;
-  c.dataset.x = wide ? 0.72 : 0.5; c.dataset.y = wide ? 0.42 : (c.closest(".login") ? 0.6 : 0.36); c.dataset.r = wide ? 0.34 : (c.closest(".login") ? 0.26 : 0.21);
+  const login = !!c.closest(".login"); c.dataset.x = 0.5; c.dataset.y = login ? 0.6 : 0.5; c.dataset.r = login ? 0.26 : (wide ? 0.4 : 0.36);
   orb = new JarvisOrb(c);
   c.addEventListener("click", listen); $("#mic")?.addEventListener("click", listen);
   $("#ask")?.addEventListener("submit", e => { e.preventDefault(); const q = $("#q").value.trim(); if (q) { $("#q").value = ""; ask(q); } });
