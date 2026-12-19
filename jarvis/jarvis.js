@@ -427,8 +427,21 @@ async function ask(q) {
   await speak(data.reply);
 }
 function contextText() {
-  const items = todayItems().map(x => `${hm(x.t)}-${hm(x.e)} ${x.title}${x.loc ? " (" + LOC[x.loc] + ")" : ""}`);
-  return `Vandaag (${fmt(new Date(), { weekday: "long", day: "numeric", month: "long" })}), nu ${hm(new Date())}. Afspraken: ${items.join("; ") || "geen"}. Meldingen: ${S.data.notes.map(n => n.message).join("; ") || "geen"}.`;
+  const line = k => todayItems(k).map(x => `${hm(x.t)}-${hm(x.e)} ${x.title}${x.loc ? " (" + LOC[x.loc] + ")" : ""}`).join("; ") || "niets";
+  const tom = new Date(); tom.setDate(tom.getDate() + 1);
+  const week = [2, 3, 4, 5, 6].map(i => { const d = new Date(); d.setDate(d.getDate() + i); return `${fmt(d, { weekday: "long", day: "numeric", month: "short" })}: ${line(dayKey(d))}`; }).join("\n");
+  const hd = (S.data.healthDays || []).slice(0, 7).map(x => `${x.day}: herstel ${x.recovery ?? "?"}%, HRV ${x.hrv ?? "?"}, rust-HR ${x.rhr ?? "?"}, slaap ${x.sleep_min != null ? Math.floor(x.sleep_min / 60) + "u" + String(x.sleep_min % 60).padStart(2, "0") : "?"}, strain ${x.strain ?? "?"}`).join("\n");
+  const low = lowCards().map(c => `${c.name} (${S.data.credits[c.id] ?? 0} over)`).join(", ");
+  return `Nu: ${fmt(new Date(), { weekday: "long", day: "numeric", month: "long" })}, ${hm(new Date())}.
+Vandaag: ${line(dayKey(new Date()))}
+Morgen: ${line(dayKey(tom))}
+Rest van de week:
+${week}
+Whoop (laatste dagen, nieuwste eerst):
+${hd || "geen gegevens"}
+Beurtenkaarten bijna op: ${low || "geen"}
+Klanten: ${S.data.clients.map(c => c.name).join(", ") || "geen"}
+Meldingen: ${S.data.notes.map(n => n.message).join("; ") || "geen"}`;
 }
 async function speak(text) {
   say(text);
