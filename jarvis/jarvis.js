@@ -43,14 +43,15 @@ async function load() {
   if (PREVIEW) { S.data = sample(); return; }
   const from = new Date(); from.setHours(0, 0, 0, 0); from.setDate(from.getDate() - 42);
   const to = new Date(); to.setHours(0, 0, 0, 0); to.setDate(to.getDate() + 70);
-  const [c, b, a, n, x, p, st] = await Promise.all([
+  const [c, b, a, n, x, p, st, hl] = await Promise.all([
     sb.from("j_clients").select("*").order("name"),
     sb.from("j_bookings").select("*").gte("starts_at", from.toISOString()).lt("starts_at", to.toISOString()).neq("status", "cancelled").order("starts_at"),
     sb.from("j_availability").select("*").order("on_date", { nullsFirst: true }).order("weekday").order("start_time"),
     sb.from("j_notifications").select("*").eq("read", false).order("created_at", { ascending: false }).limit(10),
     sb.from("j_busy").select("*").gte("starts_at", from.toISOString()).lt("starts_at", to.toISOString()).eq("ignored", false).order("starts_at"),
     sb.from("j_credit_packs").select("*"),
-    sb.from("j_settings").select("*").eq("id", 1).maybeSingle()
+    sb.from("j_settings").select("*").eq("id", 1).maybeSingle(),
+    sb.from("j_health").select("*").order("day", { ascending: false }).limit(14)
   ]);
   const err = [c, b, a, n, x, p].find(r => r.error);
   if (err) { toast("Gegevens laden lukte niet."); console.error(err.error); }
@@ -60,7 +61,16 @@ async function load() {
     const bought = (p.data || []).filter(k => k.client_id === cl.id && k.paid).reduce((a, k) => a + k.size, 0);
     credits[cl.id] = bought - (used.data || []).filter(u => u.client_id === cl.id).length;
   }
-  S.data = { clients: c.data || [], bookings: b.data || [], avail: a.data || [], notes: n.data || [], busy: x.data || [], packs: p.data || [], settings: st.data || {}, credits, health: null };
+  S.data = { clients: c.data || [], bookings: b.data || [], avail: a.data || [], notes: n.data || [], busy: x.data || [], packs: p.data || [], settings: st.data || {}, credits, health: healthOf(hl.data || []), healthDays: hl.data || [] };
+}
+function trend() {
+  const days = (S.data.healthDays || []).filter(x => x.recovery != null).slice(0, 7).reverse(); if (days.length < 2) return "";
+  return `<div class="trend" aria-label="Herstel van de laatste ${days.length} dagen">${days.map(x => `<div><i class="${x.recovery >= 67 ? "g" : x.recovery >= 34 ? "y" : "r"}" style="height:${Math.max(8, x.recovery)}%"></i><small>${esc(fmt(x.day + "T12:00:00", { weekday: "short" }).replace(".", "").slice(0, 2))}</small></div>`).join("")}</div>`;
+}
+function healthOf(days) {
+  const d = days.find(x => x.recovery != null) || days[0]; if (!d) return null;
+  const sl = days.find(x => x.sleep_min != null);
+  return { recovery: d.recovery, hrv: d.hrv, rhr: d.rhr, strain: (days.find(x => x.strain != null) || {}).strain ?? "–", sleep: sl ? `${Math.floor(sl.sleep_min / 60)}u ${String(sl.sleep_min % 60).padStart(2, "0")}m` : "–", day: d.day };
 }
 function sample() {
   const t = new Date(), at = (dd, h, m) => { const d = new Date(t); d.setDate(d.getDate() + dd); d.setHours(h, m, 0, 0); return d.toISOString(); };
@@ -81,7 +91,7 @@ function sample() {
     avail: [{ id: "a1", location: "home", weekday: 2, start_time: "14:00", end_time: "19:00" }, { id: "a2", location: "home", weekday: 3, start_time: "09:30", end_time: "12:30" }, { id: "a3", location: "home", weekday: 4, start_time: "09:00", end_time: "12:00" }, { id: "a4", location: "zweetclub", weekday: 5, start_time: "07:00", end_time: "10:00" }, { id: "a5", location: "home", on_date: at(4, 12, 0).slice(0, 10), start_time: "13:00", end_time: "16:00" }],
     notes: [{ id: "n1", message: "Mieke verplaatste 22/12 10:30 naar 23/12 10:30", created_at: t.toISOString() }],
     packs: [], settings: { min_notice_hours: 24 },
-    health: { recovery: 74, hrv: 68, rhr: 52, sleep: "7u 12m", strain: 11.4 } };
+    health: { recovery: 74, hrv: 68, rhr: 52, sleep: "7u 12m", strain: 11.4 }, healthDays: [74, 58, 81, 33, 66, 49, 70].map((r, i) => ({ day: new Date(Date.now() - i * 864e5).toISOString().slice(0, 10), recovery: r })) };
 }
 /* ---------- kerncijfers bovenaan ---------- */
 function pageHead(t1, t2, k) {
@@ -190,7 +200,7 @@ function today() {
   const meter = (lbl, val, w, low) => `<div class="meter ${low ? "low" : ""}"><span>${lbl}</span><b>${val}</b><i style="--w:${Math.round(w * 100)}%"></i></div>`;
   const body = `<section class="panel"><div class="ph"><h2>Lichaam</h2><small>WHOOP</small></div>${h ? `<div class="body-p"><div class="gauge">${ring(r, r < 34)}<div class="v"><b>${r}%</b><span>herstel</span></div></div><div class="meters">
       ${meter("Slaap", esc(h.sleep), Math.min(1, parseInt(h.sleep) / 8), parseInt(h.sleep) < 6)}${meter("HRV", h.hrv + " ms", Math.min(1, h.hrv / 100))}${meter("Rusthartslag", h.rhr + " bpm", Math.min(1, (90 - h.rhr) / 50))}${meter("Strain", h.strain, h.strain / 21)}</div></div>`
-    : '<p class="empty-line">Zodra Whoop gekoppeld is, zie je hier herstel, slaap, HRV en strain.</p>'}</section>`;
+    : '<p class="empty-line">Zodra Whoop gekoppeld is, zie je hier herstel, slaap, HRV en strain.</p>'}${trend()}</section>`;
   const core = `<section class="panel core"><div class="ph" style="width:100%"><h2>Jarvis-kern</h2><small id="state">${S.voiceOk === true ? "ONLINE" : PREVIEW ? "VOORBEELD" : "STAND-BY"}</small></div>
     <button class="reactor" id="dial" aria-label="Praat met Jarvis">${rings()}<canvas id="orb"></canvas></button>
     <p class="say dim" id="say">Tik op de kern of de microfoon en stel je vraag.</p>
@@ -212,7 +222,7 @@ function today() {
     ${!S.data.notes.length && !low.length ? '<p><span class="empty-line">Alles rustig. Verplaatst een klant een sessie, dan zie je dat hier.</span></p>' : ""}</div>
     ${S.data.notes.length && !PREVIEW ? '<div class="actions" style="margin-top:10px"><button class="btn small" data-a="readall">Gelezen</button></div>' : ""}</section>`;
   const st = (t, b, on) => `<p><span><b>${t}</b></span><span class="badge ${on ? "on" : ""}">${b}</span></p>`;
-  const links = `<section class="panel"><div class="ph"><h2>Koppelingen</h2></div><div class="status">${st("Stem en brein", S.voiceOk === true ? "ACTIEF" : "SLEUTELS NODIG", S.voiceOk === true)}${st("Agenda en Clubplanner", S.data.settings?.google_connected_at ? "ACTIEF" : "KOPPELEN", !!S.data.settings?.google_connected_at)}${st("Whoop", "VOLGENDE STAP")}${st("Garmin", "FASE 2")}</div></section>`;
+  const links = `<section class="panel"><div class="ph"><h2>Koppelingen</h2></div><div class="status">${st("Stem en brein", S.voiceOk === true ? "ACTIEF" : "SLEUTELS NODIG", S.voiceOk === true)}${st("Agenda en Clubplanner", S.data.settings?.google_connected_at ? "ACTIEF" : "KOPPELEN", !!S.data.settings?.google_connected_at)}${st("Whoop", S.data.settings?.whoop_connected_at ? "ACTIEF" : "KOPPELEN", !!S.data.settings?.whoop_connected_at)}${st("Garmin", "FASE 2")}</div></section>`;
   const kp = [{ i: I.cal, v: items.filter(x => x.loc).length, l: isToday ? "Afspraken vandaag" : "Afspraken die dag" }, { i: I.clock, v: weekCount(), l: "Sessies deze week" }, { i: I.card, v: low.length, l: "Kaarten bijna op", warn: low.length > 0, tag: low.length ? "actie" : "" }, { i: I.heart, v: r != null ? r + "%" : "–", l: "Herstel" }];
   return `${pageHead(greet() + ",", "Thomas", kp)}<div class="hud">${body}${core}${wx}${agenda}${dayP}${voice}${week}${alerts}${links}</div>`;
 }
@@ -357,6 +367,12 @@ function drawer() {
     <section><h2 style="margin-bottom:6px">Komende sessies</h2>${up.length ? `<div class="timeline">${up.map(b => `<div class="tl"><time>${hm(b.starts_at)}</time><div><b class="cap">${esc(fmt(b.starts_at, { weekday: "long", day: "numeric", month: "long" }))}</b></div><span></span></div>`).join("")}</div>` : '<p class="empty-line">Geen geplande sessies.</p>'}</section>
     ${PREVIEW ? "" : `<section style="display:flex;flex-direction:column;gap:10px"><h2>Persoonlijke link</h2><p class="linkbox">${esc(portalUrl(c))}</p><div class="actions"><button class="btn primary" data-a="copylink" data-v="${c.id}">Kopieer link</button>${c.billing === "card12" ? `<button class="btn" data-a="pack" data-v="${c.id}">Kaart van 12 toevoegen</button>` : ""}</div></section>`}</div></aside>`;
 }
+function whoopRow() {
+  const g = S.data.settings || {}, on = !!g.whoop_connected_at;
+  const sub = on ? (g.whoop_error ? (g.whoop_error === "expired" ? "De toegang is verlopen. Koppel opnieuw." : "Bijwerken lukte niet de laatste keer.") : `Gekoppeld${g.whoop_synced_at ? ", bijgewerkt om " + hm(g.whoop_synced_at) : ""}`) : "Herstel, slaap, HRV en strain op je dashboard. Jarvis leest alleen.";
+  const btns = PREVIEW ? "" : on ? `<div class="actions" style="margin-top:8px"><button class="btn small" data-a="wsync">Nu bijwerken</button><button class="btn small danger" data-a="wdisconnect">Ontkoppelen</button></div>` : `<div class="actions" style="margin-top:8px"><button class="btn small primary" data-a="wconnect">Koppel Whoop</button></div>`;
+  return `<p style="flex-wrap:wrap"><span><b>Whoop</b><small>${sub}</small>${btns}</span><span class="badge ${on && !g.whoop_error ? "on" : g.whoop_error ? "warn" : ""}">${on ? (g.whoop_error ? "Let op" : "Actief") : "Niet gekoppeld"}</span></p>`;
+}
 function googleRow() {
   const g = S.data.settings || {}, on = !!g.google_connected_at;
   const sub = on ? (g.google_error ? (g.google_error === "expired" ? "De toegang is verlopen. Koppel opnieuw." : "Bijwerken lukte niet de laatste keer.") : `${esc(g.google_email || "Gekoppeld")}${g.google_synced_at ? ", bijgewerkt om " + hm(g.google_synced_at) : ""}`) : "Je afspraken en Clubplanner-lessen in de planning. Jarvis leest alleen.";
@@ -366,7 +382,7 @@ function googleRow() {
 function moreView() {
   const st = (t, s, b, on) => `<p><span><b>${t}</b><small>${s}</small></span><span class="badge ${on ? "on" : ""}">${b}</span></p>`;
   return `<div class="head"><h1>Instellingen</h1></div><div class="grid2"><section class="panel"><h2>Koppelingen</h2><div class="status">
-    ${st("Stem en brein", "Claude en ElevenLabs via Supabase", S.voiceOk === true ? "Actief" : "Sleutels nodig", S.voiceOk === true)}${googleRow()}${st("Whoop", "Herstel en slaap in de wijzerplaat", "Volgende stap")}${st("Garmin", "Je loopjes, fase 2", "Gepland")}</div></section>
+    ${st("Stem en brein", "Claude en ElevenLabs via Supabase", S.voiceOk === true ? "Actief" : "Sleutels nodig", S.voiceOk === true)}${googleRow()}${whoopRow()}${st("Garmin", "Je loopjes, fase 2", "Gepland")}</div></section>
     <div class="side">${PREVIEW ? "" : `<section class="panel"><h2>Wachtwoord</h2><form class="form" data-form="setpw"><input type="text" autocomplete="username" value="${esc(S.me?.email || "")}" hidden><label class="field">Nieuw wachtwoord, minstens 10 tekens<input type="password" name="pw" autocomplete="new-password" minlength="10" required></label><div class="actions"><button class="btn primary">Wachtwoord instellen</button></div></form><p class="note" style="margin-top:12px">Daarmee log je in de app op je beginscherm in zonder mail.</p></section>`}
     <section class="panel"><div class="actions"><a class="btn" href="privacy.html">Privacybeleid</a><a class="btn" href="../">Open MVMNT</a>${PREVIEW ? "" : '<button class="btn danger" data-a="logout">Afmelden</button>'}</div></section></div></div>`;
 }
@@ -452,6 +468,10 @@ const A = {
   async logout() { await sb.auth.signOut(); location.hash = ""; location.reload(); },
   async readall() { await sb.from("j_notifications").update({ read: true }).eq("read", false); await load(); render(); },
   async cancel(id) { if (!confirm("Deze afspraak annuleren?")) return; const { error } = await sb.from("j_bookings").update({ status: "cancelled", updated_at: new Date().toISOString() }).eq("id", id); if (error) return toast("Annuleren lukte niet."); await load(); render(); toast("Afspraak geannuleerd"); },
+  async wconnect() { const { data, error } = await sb.functions.invoke("jarvis-whoop", { body: { action: "start", ret: location.origin + location.pathname } });
+    if (error || !data?.url) return toast("De Whoop-sleutels staan nog niet in Supabase."); location.href = data.url; },
+  async wsync() { toast("Whoop bijwerken…"); const { data } = await sb.functions.invoke("jarvis-whoop", { body: { action: "sync" } }); await load(); render(); toast(data?.ok ? "Whoop bijgewerkt" : "Bijwerken lukte niet."); },
+  async wdisconnect() { if (!confirm("Whoop ontkoppelen? Je cijfers verdwijnen uit Jarvis.")) return; await sb.functions.invoke("jarvis-whoop", { body: { action: "disconnect" } }); await load(); render(); toast("Whoop ontkoppeld"); },
   async gconnect() { const { data, error } = await sb.functions.invoke("jarvis-google", { body: { action: "start", ret: location.origin + location.pathname } });
     if (error || !data?.url) return toast(data?.error === "keys" || error?.context?.status === 503 ? "De Google-sleutels staan nog niet in Supabase." : "Koppelen lukte niet."); location.href = data.url; },
   async gsync() { toast("Agenda bijwerken…"); const { data } = await sb.functions.invoke("jarvis-google", { body: { action: "sync" } }); await load(); render(); toast(data?.ok ? `${data.events} afspraken bijgewerkt` : "Bijwerken lukte niet."); },
@@ -518,6 +538,8 @@ const GMSG = { ok: "Google Agenda gekoppeld", cancel: "Koppelen geannuleerd", fa
 async function boot() {
   const gq = new URLSearchParams(location.search).get("google");
   if (gq) { history.replaceState(null, "", location.pathname + location.hash); setTimeout(() => toast(GMSG[gq] || "Klaar"), 1200); }
+  const wq = new URLSearchParams(location.search).get("whoop");
+  if (wq) { history.replaceState(null, "", location.pathname + location.hash); setTimeout(() => toast(wq === "ok" ? "Whoop gekoppeld" : (GMSG[wq] || "Klaar").replace("Google-sleutels", "Whoop-sleutels").replace("Google Agenda gekoppeld", "Whoop gekoppeld")), 1200); }
   if (PREVIEW) { await load(); return render(); }
   const { data } = await sb.auth.getSession();
   await setUser(data.session);

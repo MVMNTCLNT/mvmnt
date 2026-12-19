@@ -369,3 +369,9 @@ form[data-form="block"]:has(input[name="allday"]:checked) .two:nth-of-type(2){di
 
 .ev.agenda{box-shadow:inset 3px 0 0 rgba(255,255,255,.55),0 4px 12px rgba(30,20,10,.12)}
 .chip.agenda{box-shadow:inset 2px 0 0 rgba(255,255,255,.6)}
+
+.trend{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;height:64px;margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}
+.trend div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;height:100%}
+.trend i{width:100%;max-width:22px;border-radius:5px 5px 2px 2px;background:#3e9e9a}
+.trend i.y{background:#e5a13a}.trend i.r{background:var(--red)}
+.trend small{font-family:var(--hud);font-size:10px;color:var(--muted);text-transform:capitalize}
