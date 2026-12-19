@@ -401,8 +401,8 @@ function mountOrb() {
   const c = $("#orb"); if (!c) return;
   c.dataset.x = 0.5; c.dataset.y = 0.5; c.dataset.r = 0.38; c.dataset.theme = "light";
   orb = new JarvisOrb(c);
-  $("#dial")?.addEventListener("click", listen); $("#mic")?.addEventListener("click", listen);
-  $("#ask")?.addEventListener("submit", e => { e.preventDefault(); const q = $("#q").value.trim(); if (q) { $("#q").value = ""; ask(q); } });
+  $("#dial")?.addEventListener("click", () => { unlockAudio(); listen(); }); $("#mic")?.addEventListener("click", () => { unlockAudio(); listen(); });
+  $("#ask")?.addEventListener("submit", e => { e.preventDefault(); unlockAudio(); const q = $("#q").value.trim(); if (q) { $("#q").value = ""; ask(q); } });
 }
 function say(t, dim) { const el = $("#say"); if (el) { el.textContent = t; el.classList.toggle("dim", !!dim); } }
 function listen() {
@@ -443,14 +443,22 @@ Beurtenkaarten bijna op: ${low || "geen"}
 Klanten: ${S.data.clients.map(c => c.name).join(", ") || "geen"}
 Meldingen: ${S.data.notes.map(n => n.message).join("; ") || "geen"}`;
 }
+function unlockAudio() {
+  try {
+    audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const b = audioCtx.createBuffer(1, 1, 22050), src = audioCtx.createBufferSource(); src.buffer = b; src.connect(audioCtx.destination); src.start(0);
+  } catch { /* */ }
+}
 async function speak(text) {
   say(text);
   try {
     if (PREVIEW) throw 0;
     const { data: sess } = await sb.auth.getSession();
     const r = await fetch(`${CFG.url}/functions/v1/jarvis-tts`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${sess.session.access_token}`, apikey: CFG.key }, body: JSON.stringify({ text }) });
-    if (!r.ok) throw 0;
+    if (!r.ok) { if (r.status === 503) toast("De stem heeft nog geen ElevenLabs-sleutel in Supabase."); else if (r.status === 502) toast("ElevenLabs weigerde. Kijk je sleutel en je tegoed na."); throw 0; }
     const buf = await r.arrayBuffer();
+    if (audioCtx?.state === "suspended") await audioCtx.resume();
     audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
     const audio = await audioCtx.decodeAudioData(buf);
     const src = audioCtx.createBufferSource(), an = audioCtx.createAnalyser(); an.fftSize = 1024;
