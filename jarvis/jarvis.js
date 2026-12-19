@@ -77,7 +77,7 @@ function sample() {
     [4, "c6", 7, 0], [4, "c3", 15, 0], [5, "c8", 9, 30], [-1, "c5", 9, 0], [-1, "c6", 18, 0], [-2, "c3", 11, 0], [-3, "c2", 8, 0], [6, "c7", 10, 0], [7, "c1", 10, 30], [8, "c5", 9, 0], [9, "c2", 8, 0], [10, "c4", 17, 0], [12, "c6", 7, 0], [14, "c1", 10, 30], [-5, "c8", 12, 0], [-7, "c1", 10, 30]];
   const bookings = plan.map(([d, c, h, m], i) => { const cl = clients.find(x => x.id === c); return { id: "b" + i, client_id: c, location: cl.location, starts_at: at(d, h, m), ends_at: at(d, h + 1, m), status: d < 0 ? "done" : "booked" }; });
   return { preview: true, clients, credits: { c1: 4, c5: 2, c6: 9, c8: 1 }, bookings,
-    busy: [{ id: "x1", title: "Functional – groepsles", starts_at: at(0, 19, 30), ends_at: at(0, 20, 30), source: "clubplanner" }, { id: "x2", title: "Groepsles Animal Flow", starts_at: at(3, 19, 0), ends_at: at(3, 20, 0), source: "clubplanner" }, { id: "x3", title: "Flow in the park", starts_at: at(2, 10, 0), ends_at: at(2, 11, 30), source: "agenda" }, { id: "x4", title: "Kerstdag", starts_at: at(6, 0, 0), ends_at: at(7, 0, 0), source: "jarvis" }],
+    busy: [{ id: "x1", title: "Functional – groepsles", starts_at: at(0, 19, 30), ends_at: at(0, 20, 30), source: "google", location: "zweetclub" }, { id: "x2", title: "Groepsles Animal Flow", starts_at: at(3, 19, 0), ends_at: at(3, 20, 0), source: "google", location: "venice" }, { id: "x3", title: "Flow in the park", starts_at: at(2, 10, 0), ends_at: at(2, 11, 30), source: "google" }, { id: "x4", title: "Kerstdag", starts_at: at(6, 0, 0), ends_at: at(7, 0, 0), source: "jarvis" }],
     avail: [{ id: "a1", location: "home", weekday: 2, start_time: "14:00", end_time: "19:00" }, { id: "a2", location: "home", weekday: 3, start_time: "09:30", end_time: "12:30" }, { id: "a3", location: "home", weekday: 4, start_time: "09:00", end_time: "12:00" }, { id: "a4", location: "zweetclub", weekday: 5, start_time: "07:00", end_time: "10:00" }, { id: "a5", location: "home", on_date: at(4, 12, 0).slice(0, 10), start_time: "13:00", end_time: "16:00" }],
     notes: [{ id: "n1", message: "Mieke verplaatste 22/12 10:30 naar 23/12 10:30", created_at: t.toISOString() }],
     packs: [], settings: { min_notice_hours: 24 },
@@ -89,7 +89,8 @@ function pageHead(t1, t2, k) {
 }
 const weekStart = d => { const x = new Date(d); x.setHours(12, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
-function weekCount(d = new Date()) { const w0 = weekStart(d), w1 = addDays(w0, 7); return S.data.bookings.filter(b => b.status !== "cancelled" && new Date(b.starts_at) >= addDays(w0, 0).setHours(0, 0, 0, 0) && new Date(b.starts_at) < w1.setHours(0, 0, 0, 0)).length; }
+function weekCount(d = new Date()) { const w0 = weekStart(d); w0.setHours(0, 0, 0, 0); const w1 = addDays(w0, 7), inW = x => { const t = new Date(x.starts_at); return t >= w0 && t < w1; };
+  return S.data.bookings.filter(b => b.status !== "cancelled" && inW(b)).length + S.data.busy.filter(x => x.location && !x.ignored && inW(x)).length; }
 const lowCards = () => S.data.clients.filter(c => c.billing === "card12" && (S.data.credits[c.id] ?? 0) <= 2);
 const clientOf = id => S.data.clients.find(c => c.id === id) || { name: "Onbekend" };
 /* ---------- JARVIS OS · licht HUD ---------- */
@@ -137,7 +138,7 @@ function rings() {
 }
 function todayItems(k = dayKey(new Date())) {
   const b = S.data.bookings.filter(x => dayKey(x.starts_at) === k && x.status === "booked").map(x => ({ id: x.id, t: x.starts_at, e: x.ends_at, title: clientOf(x.client_id).name, loc: x.location, client: clientOf(x.client_id) }));
-  const y = S.data.busy.filter(x => dayKey(x.starts_at) === k).map(x => ({ t: x.starts_at, e: x.ends_at, title: x.title, src: x.source }));
+  const y = S.data.busy.filter(x => dayKey(x.starts_at) === k && !x.ignored).map(x => ({ t: x.starts_at, e: x.ends_at, title: x.title, src: x.location ? null : (x.source === "google" ? "privé" : x.source), loc: x.location || null, agenda: true }));
   return b.concat(y).sort((a, c) => new Date(a.t) - new Date(c.t));
 }
 function calendar() {
@@ -212,7 +213,7 @@ function today() {
     ${S.data.notes.length && !PREVIEW ? '<div class="actions" style="margin-top:10px"><button class="btn small" data-a="readall">Gelezen</button></div>' : ""}</section>`;
   const st = (t, b, on) => `<p><span><b>${t}</b></span><span class="badge ${on ? "on" : ""}">${b}</span></p>`;
   const links = `<section class="panel"><div class="ph"><h2>Koppelingen</h2></div><div class="status">${st("Stem en brein", S.voiceOk === true ? "ACTIEF" : "SLEUTELS NODIG", S.voiceOk === true)}${st("Agenda en Clubplanner", S.data.settings?.google_connected_at ? "ACTIEF" : "KOPPELEN", !!S.data.settings?.google_connected_at)}${st("Whoop", "VOLGENDE STAP")}${st("Garmin", "FASE 2")}</div></section>`;
-  const kp = [{ i: I.cal, v: items.filter(x => x.loc).length, l: isToday ? "Sessies vandaag" : "Sessies die dag" }, { i: I.clock, v: weekCount(), l: "Sessies deze week" }, { i: I.card, v: low.length, l: "Kaarten bijna op", warn: low.length > 0, tag: low.length ? "actie" : "" }, { i: I.heart, v: r != null ? r + "%" : "–", l: "Herstel" }];
+  const kp = [{ i: I.cal, v: items.filter(x => x.loc).length, l: isToday ? "Afspraken vandaag" : "Afspraken die dag" }, { i: I.clock, v: weekCount(), l: "Sessies deze week" }, { i: I.card, v: low.length, l: "Kaarten bijna op", warn: low.length > 0, tag: low.length ? "actie" : "" }, { i: I.heart, v: r != null ? r + "%" : "–", l: "Herstel" }];
   return `${pageHead(greet() + ",", "Thomas", kp)}<div class="hud">${body}${core}${wx}${agenda}${dayP}${voice}${week}${alerts}${links}</div>`;
 }
 let barsRaf = 0;
@@ -239,8 +240,10 @@ const LOCC = { home: "home", zweetclub: "zweetclub", venice: "venice" };
 function calEvents(from, to) {
   const f = S.cal.f, ev = [];
   for (const b of S.data.bookings) { if (b.status === "cancelled") continue; const t = new Date(b.starts_at); if (t < from || t >= to) continue; if (f !== "all" && f !== b.location) continue;
-    ev.push({ id: b.id, t: b.starts_at, e: b.ends_at, title: clientOf(b.client_id).name, cls: b.location, done: b.status === "done" }); }
-  if (f === "all" || f === "extern") for (const x of S.data.busy) { const t = new Date(x.starts_at); if (t < from || t >= to) continue; ev.push({ t: x.starts_at, e: x.ends_at, title: x.title, cls: x.source === "jarvis" ? "extern blocked" : "extern" }); }
+    ev.push({ id: b.id, t: b.starts_at, e: b.ends_at, title: clientOf(b.client_id).name, loc: b.location, cls: b.location, done: b.status === "done" }); }
+  for (const x of S.data.busy) { const t = new Date(x.starts_at); if (t < from || t >= to || x.ignored) continue; const loc = x.location || null;
+    if (f !== "all" && !(f === "extern" ? !loc : f === loc)) continue;
+    ev.push({ t: x.starts_at, e: x.ends_at, title: x.title, loc, cls: x.source === "jarvis" ? "extern blocked" : loc ? loc + " agenda" : "extern" }); }
   return ev.sort((a, c) => new Date(a.t) - new Date(c.t));
 }
 function weekView() {
@@ -269,7 +272,7 @@ function listView() {
   const s0 = new Date(); s0.setHours(0, 0, 0, 0); const ev = calEvents(s0, addDays(s0, 21)), by = {};
   for (const x of ev) (by[dayKey(x.t)] ||= []).push(x);
   const keys = Object.keys(by);
-  return keys.length ? keys.map(k => `<div class="daygroup"><h3 class="cap">${esc(fmt(by[k][0].t, { weekday: "long" }))}<span>${esc(fmt(by[k][0].t, { day: "numeric", month: "long" }))}</span></h3><div class="timeline">${by[k].map(x => `<div class="tl ${new Date(x.e) < Date.now() ? "past" : ""}"><time>${hm(x.t)}</time><div><b>${esc(x.title)}</b><small>tot ${hm(x.e)}</small></div>${x.id && !PREVIEW ? `<button class="xbtn" data-a="cancel" data-v="${x.id}" aria-label="Annuleer ${esc(x.title)}">${I.x}</button>` : `<span class="where ${x.cls}">${LOC[x.cls] || "Agenda"}</span>`}</div>`).join("")}</div></div>`).join("")
+  return keys.length ? keys.map(k => `<div class="daygroup"><h3 class="cap">${esc(fmt(by[k][0].t, { weekday: "long" }))}<span>${esc(fmt(by[k][0].t, { day: "numeric", month: "long" }))}</span></h3><div class="timeline">${by[k].map(x => `<div class="tl ${new Date(x.e) < Date.now() ? "past" : ""}"><time>${hm(x.t)}</time><div><b>${esc(x.title)}</b><small>tot ${hm(x.e)}</small></div>${x.id && !PREVIEW ? `<button class="xbtn" data-a="cancel" data-v="${x.id}" aria-label="Annuleer ${esc(x.title)}">${I.x}</button>` : `<span class="where ${x.loc || x.cls.split(" ")[0]}">${LOC[x.loc || x.cls] || "Privé"}</span>`}</div>`).join("")}</div></div>`).join("")
     : '<p class="empty-line">Niets gepland in de komende drie weken.</p>';
 }
 function bookingsView() {
@@ -306,7 +309,7 @@ function bookingsView() {
     <label class="field">Reden, alleen voor jou<input type="text" name="title" placeholder="Bijvoorbeeld vakantie"></label>
     <div class="actions"><button class="btn" ${PREVIEW ? "disabled" : ""}>Tijd blokkeren</button></div></form>`;
   const openH = weekly.reduce((n, x) => n + (toMin(x.end_time) - toMin(x.start_time)) / 60, 0);
-  const kp = [{ i: I.cal, v: todayEv.length, l: "Sessies vandaag" }, { i: I.clock, v: weekCount(a), l: m === "week" ? "Deze week in beeld" : "Sessies deze week" }, { i: I.bolt, v: Math.round(openH) + "u", l: "Open voor klanten per week" }];
+  const kp = [{ i: I.cal, v: todayEv.length + S.data.busy.filter(x => x.location && !x.ignored && dayKey(x.starts_at) === dayKey(new Date())).length, l: "Sessies vandaag" }, { i: I.clock, v: weekCount(a), l: m === "week" ? "Deze week in beeld" : "Sessies deze week" }, { i: I.bolt, v: Math.round(openH) + "u", l: "Open voor klanten per week" }];
   return `${pageHead("Planning", "en boekingen", kp)}
     <div class="filters">${pill("all", "Alles")}${pill("home", "Aan huis")}${pill("zweetclub", "Zweetclub")}${pill("venice", "Venice Beach")}${pill("extern", "Agenda")}</div>
     <div class="grid2 plan"><section class="panel planner"><div class="ptool"><h2 class="cap ptitle">${esc(title)}</h2><div class="pnav">${m !== "lijst" ? `<button class="round" data-a="calnav" data-v="-1" aria-label="Vorige">${I.left}</button><button class="btn small" data-a="calnav" data-v="0">Vandaag</button><button class="round" data-a="calnav" data-v="1" aria-label="Volgende">${I.right}</button>` : ""}<div class="seg">${seg}</div></div></div>
