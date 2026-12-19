@@ -389,7 +389,7 @@ function moreView() {
 function loginView() {
   const mail = `<form class="form" data-form="mail"><input type="email" id="l-mail" placeholder="thomas@zweet.club" required autocomplete="email"><button class="btn primary" ${S.busy ? "disabled" : ""}>Stuur me een link</button></form>`;
   const code = `<p class="note">Open de nieuwste link uit je mail <b>op dit toestel, in Safari</b>. Kreeg je een code, vul die hier in.</p><form class="form" data-form="code"><input type="text" id="l-code" inputmode="numeric" placeholder="Code" autocomplete="one-time-code"><button class="btn primary" ${S.busy ? "disabled" : ""}>Inloggen</button></form>`;
-  const pw = `<form class="form" data-form="pw"><input type="email" id="p-mail" placeholder="thomas@zweet.club" required autocomplete="username"><input type="password" id="p-pw" placeholder="Wachtwoord" required autocomplete="current-password"><button class="btn primary" ${S.busy ? "disabled" : ""}>Inloggen</button></form>`;
+  const pw = `<form class="form" data-form="pw"><input type="email" id="p-mail" placeholder="thomas@zweet.club" value="${esc(S.login.email || "thomas@zweet.club")}" required autocomplete="username"><input type="password" id="p-pw" placeholder="Wachtwoord" required autocomplete="current-password"><button class="btn primary" ${S.busy ? "disabled" : ""}>Inloggen</button></form>`;
   const body = S.login.step === "pw" ? pw : S.login.step === "mail" ? mail : code;
   const sw = S.login.step === "pw" ? '<a href="#" data-a="lmail">Inloggen met een link per mail</a>' : '<a href="#" data-a="lpw">Inloggen met wachtwoord</a>';
   return `<main class="login"><section class="panel core"><div class="ph" style="width:100%"><h2>Toegang</h2><small>JARVIS OS</small></div><div class="reactor" style="width:min(70vw,260px)">${rings()}<canvas id="orb"></canvas></div>
@@ -512,12 +512,14 @@ document.addEventListener("submit", async e => {
     S.busy = false; if (error) { render(); return toast("De code kon niet verstuurd worden."); }
     S.login.step = "code"; render();
   } else if (k === "code") {
-    S.busy = true; render();
-    const { error } = await sb.auth.verifyOtp({ email: S.login.email, token: $("#l-code").value.replace(/\s/g, ""), type: "email" });
+    const token = $("#l-code").value.replace(/\s/g, ""); S.busy = true; render();
+    const { error } = await sb.auth.verifyOtp({ email: S.login.email, token, type: "email" });
     S.busy = false; if (error) { render(); toast("Die code klopt niet of is verlopen."); }
   } else if (k === "pw") {
-    S.busy = true; render();
-    const { error } = await sb.auth.signInWithPassword({ email: $("#p-mail").value.trim(), password: $("#p-pw").value });
+    const email = $("#p-mail").value.trim(), password = $("#p-pw").value;
+    if (!email || !password) return toast("Vul je e-mail en wachtwoord in.");
+    S.login.email = email; S.busy = true; render();
+    const { error } = await sb.auth.signInWithPassword({ email, password });
     S.busy = false; if (error) { render(); toast("E-mail of wachtwoord klopt niet."); }
   } else if (k === "setpw") {
     if ((v.pw || "").length < 10) return toast("Kies minstens 10 tekens.");
