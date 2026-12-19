@@ -211,7 +211,7 @@ function today() {
     ${!S.data.notes.length && !low.length ? '<p><span class="empty-line">Alles rustig. Verplaatst een klant een sessie, dan zie je dat hier.</span></p>' : ""}</div>
     ${S.data.notes.length && !PREVIEW ? '<div class="actions" style="margin-top:10px"><button class="btn small" data-a="readall">Gelezen</button></div>' : ""}</section>`;
   const st = (t, b, on) => `<p><span><b>${t}</b></span><span class="badge ${on ? "on" : ""}">${b}</span></p>`;
-  const links = `<section class="panel"><div class="ph"><h2>Koppelingen</h2></div><div class="status">${st("Stem en brein", S.voiceOk === true ? "ACTIEF" : "SLEUTELS NODIG", S.voiceOk === true)}${st("Agenda en Clubplanner", "VOLGENDE STAP")}${st("Whoop", "VOLGENDE STAP")}${st("Garmin", "FASE 2")}</div></section>`;
+  const links = `<section class="panel"><div class="ph"><h2>Koppelingen</h2></div><div class="status">${st("Stem en brein", S.voiceOk === true ? "ACTIEF" : "SLEUTELS NODIG", S.voiceOk === true)}${st("Agenda en Clubplanner", S.data.settings?.google_connected_at ? "ACTIEF" : "KOPPELEN", !!S.data.settings?.google_connected_at)}${st("Whoop", "VOLGENDE STAP")}${st("Garmin", "FASE 2")}</div></section>`;
   const kp = [{ i: I.cal, v: items.filter(x => x.loc).length, l: isToday ? "Sessies vandaag" : "Sessies die dag" }, { i: I.clock, v: weekCount(), l: "Sessies deze week" }, { i: I.card, v: low.length, l: "Kaarten bijna op", warn: low.length > 0, tag: low.length ? "actie" : "" }, { i: I.heart, v: r != null ? r + "%" : "–", l: "Herstel" }];
   return `${pageHead(greet() + ",", "Thomas", kp)}<div class="hud">${body}${core}${wx}${agenda}${dayP}${voice}${week}${alerts}${links}</div>`;
 }
@@ -354,10 +354,16 @@ function drawer() {
     <section><h2 style="margin-bottom:6px">Komende sessies</h2>${up.length ? `<div class="timeline">${up.map(b => `<div class="tl"><time>${hm(b.starts_at)}</time><div><b class="cap">${esc(fmt(b.starts_at, { weekday: "long", day: "numeric", month: "long" }))}</b></div><span></span></div>`).join("")}</div>` : '<p class="empty-line">Geen geplande sessies.</p>'}</section>
     ${PREVIEW ? "" : `<section style="display:flex;flex-direction:column;gap:10px"><h2>Persoonlijke link</h2><p class="linkbox">${esc(portalUrl(c))}</p><div class="actions"><button class="btn primary" data-a="copylink" data-v="${c.id}">Kopieer link</button>${c.billing === "card12" ? `<button class="btn" data-a="pack" data-v="${c.id}">Kaart van 12 toevoegen</button>` : ""}</div></section>`}</div></aside>`;
 }
+function googleRow() {
+  const g = S.data.settings || {}, on = !!g.google_connected_at;
+  const sub = on ? (g.google_error ? (g.google_error === "expired" ? "De toegang is verlopen. Koppel opnieuw." : "Bijwerken lukte niet de laatste keer.") : `${esc(g.google_email || "Gekoppeld")}${g.google_synced_at ? ", bijgewerkt om " + hm(g.google_synced_at) : ""}`) : "Je afspraken en Clubplanner-lessen in de planning. Jarvis leest alleen.";
+  const btns = PREVIEW ? "" : on ? `<div class="actions" style="margin-top:8px"><button class="btn small" data-a="gsync">Nu bijwerken</button><button class="btn small danger" data-a="gdisconnect">Ontkoppelen</button></div>` : `<div class="actions" style="margin-top:8px"><button class="btn small primary" data-a="gconnect">Koppel Google Agenda</button></div>`;
+  return `<p style="flex-wrap:wrap"><span><b>Google Agenda en Clubplanner</b><small>${sub}</small>${btns}</span><span class="badge ${on && !g.google_error ? "on" : g.google_error ? "warn" : ""}">${on ? (g.google_error ? "Let op" : "Actief") : "Niet gekoppeld"}</span></p>`;
+}
 function moreView() {
   const st = (t, s, b, on) => `<p><span><b>${t}</b><small>${s}</small></span><span class="badge ${on ? "on" : ""}">${b}</span></p>`;
   return `<div class="head"><h1>Instellingen</h1></div><div class="grid2"><section class="panel"><h2>Koppelingen</h2><div class="status">
-    ${st("Stem en brein", "Claude en ElevenLabs via Supabase", S.voiceOk === true ? "Actief" : "Sleutels nodig", S.voiceOk === true)}${st("Google Agenda en Clubplanner", "Je afspraken in de tijdlijn", "Volgende stap")}${st("Whoop", "Herstel en slaap in de wijzerplaat", "Volgende stap")}${st("Garmin", "Je loopjes, fase 2", "Gepland")}</div></section>
+    ${st("Stem en brein", "Claude en ElevenLabs via Supabase", S.voiceOk === true ? "Actief" : "Sleutels nodig", S.voiceOk === true)}${googleRow()}${st("Whoop", "Herstel en slaap in de wijzerplaat", "Volgende stap")}${st("Garmin", "Je loopjes, fase 2", "Gepland")}</div></section>
     <div class="side">${PREVIEW ? "" : `<section class="panel"><h2>Wachtwoord</h2><form class="form" data-form="setpw"><input type="text" autocomplete="username" value="${esc(S.me?.email || "")}" hidden><label class="field">Nieuw wachtwoord, minstens 10 tekens<input type="password" name="pw" autocomplete="new-password" minlength="10" required></label><div class="actions"><button class="btn primary">Wachtwoord instellen</button></div></form><p class="note" style="margin-top:12px">Daarmee log je in de app op je beginscherm in zonder mail.</p></section>`}
     <section class="panel"><div class="actions"><a class="btn" href="privacy.html">Privacybeleid</a><a class="btn" href="../">Open MVMNT</a>${PREVIEW ? "" : '<button class="btn danger" data-a="logout">Afmelden</button>'}</div></section></div></div>`;
 }
@@ -443,6 +449,10 @@ const A = {
   async logout() { await sb.auth.signOut(); location.hash = ""; location.reload(); },
   async readall() { await sb.from("j_notifications").update({ read: true }).eq("read", false); await load(); render(); },
   async cancel(id) { if (!confirm("Deze afspraak annuleren?")) return; const { error } = await sb.from("j_bookings").update({ status: "cancelled", updated_at: new Date().toISOString() }).eq("id", id); if (error) return toast("Annuleren lukte niet."); await load(); render(); toast("Afspraak geannuleerd"); },
+  async gconnect() { const { data, error } = await sb.functions.invoke("jarvis-google", { body: { action: "start", ret: location.origin + location.pathname } });
+    if (error || !data?.url) return toast(data?.error === "keys" || error?.context?.status === 503 ? "De Google-sleutels staan nog niet in Supabase." : "Koppelen lukte niet."); location.href = data.url; },
+  async gsync() { toast("Agenda bijwerken…"); const { data } = await sb.functions.invoke("jarvis-google", { body: { action: "sync" } }); await load(); render(); toast(data?.ok ? `${data.events} afspraken bijgewerkt` : "Bijwerken lukte niet."); },
+  async gdisconnect() { if (!confirm("Google Agenda ontkoppelen? De afspraken verdwijnen uit Jarvis.")) return; await sb.functions.invoke("jarvis-google", { body: { action: "disconnect" } }); await load(); render(); toast("Google Agenda ontkoppeld"); },
   async delblock(id) { const { error } = await sb.from("j_busy").delete().eq("id", id).eq("source", "jarvis"); if (error) return toast("Verwijderen lukte niet."); await load(); render(); toast("Blokkering verwijderd"); },
   async delavail(id) { const { error } = await sb.from("j_availability").delete().eq("id", id); if (error) return toast("Verwijderen lukte niet."); await load(); render(); },
   async copylink(id) { const c = clientOf(id); const u = portalUrl(c); try { await navigator.clipboard.writeText(u); toast(`Link van ${c.name} gekopieerd`); } catch { prompt("Kopieer deze link:", u); } },
@@ -501,7 +511,10 @@ window.addEventListener("hashchange", () => { S.view = location.hash.slice(1) ||
 setInterval(() => { const c = $("#clock"); if (c) c.textContent = hm(new Date()); }, 20000);
 
 /* ---------- start ---------- */
+const GMSG = { ok: "Google Agenda gekoppeld", cancel: "Koppelen geannuleerd", fail: "Koppelen lukte niet. Probeer opnieuw.", keys: "De Google-sleutels staan nog niet in Supabase.", state: "De koppeling duurde te lang. Probeer opnieuw.", scope: "Vink de toegang tot je agenda aan en probeer opnieuw." };
 async function boot() {
+  const gq = new URLSearchParams(location.search).get("google");
+  if (gq) { history.replaceState(null, "", location.pathname + location.hash); setTimeout(() => toast(GMSG[gq] || "Klaar"), 1200); }
   if (PREVIEW) { await load(); return render(); }
   const { data } = await sb.auth.getSession();
   await setUser(data.session);
